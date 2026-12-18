@@ -286,6 +286,12 @@ public final class Arena {
                 if (map != null && players.size() >= minPlayers()) startCountdown(cfg("countdown", 30));
             }
             case COUNTDOWN -> {
+                if (map == null) {
+                    // Keine spielbare Map mehr (z. B. Laden fehlgeschlagen)
+                    state = ArenaState.WAITING;
+                    broadcast("<bad>Keine spielbare Map – Countdown abgebrochen.");
+                    break;
+                }
                 if (!players.isEmpty() && players.size() >= maxPlayers()) timer = Math.min(timer, cfg("countdown-full", 10));
                 timer--;
                 if (timer <= 0) {
