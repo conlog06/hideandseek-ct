@@ -19,7 +19,7 @@ public final class LobbyBridge {
 
     private final HideAndSeek plugin;
     private Object game, coins;
-    private Method setState, addStats, addXp, addCoins;
+    private Method setState, addStats, addXp, addCoins, setLevel, getCoins, removeCoins;
     private String lastState;
 
     public LobbyBridge(HideAndSeek plugin) {
@@ -47,10 +47,16 @@ public final class LobbyBridge {
             setState = ga.getMethod("setState", String.class);
             addStats = ga.getMethod("addStats", UUID.class, String.class, int.class, int.class, int.class, int.class);
             addXp = ga.getMethod("addXp", UUID.class, long.class);
+            setLevel = ga.getMethod("setLevel", UUID.class, String.class, int.class);
             game = g;
             try {
                 coins = api.getMethod("coins").invoke(null);
-                if (coins != null) addCoins = Class.forName("de.crafterteam.lobbysystem.api.CoinAPI").getMethod("addCoins", UUID.class, long.class, String.class);
+                if (coins != null) {
+                    Class<?> ca = Class.forName("de.crafterteam.lobbysystem.api.CoinAPI");
+                    addCoins = ca.getMethod("addCoins", UUID.class, long.class, String.class);
+                    getCoins = ca.getMethod("getCoins", org.bukkit.entity.Player.class);
+                    removeCoins = ca.getMethod("removeCoins", UUID.class, long.class, String.class);
+                }
             } catch (ReflectiveOperationException | RuntimeException e) {
                 coins = null;
             }
@@ -87,6 +93,36 @@ public final class LobbyBridge {
 
     public void addCoins(UUID id, long amount, String reason) {
         if (amount > 0) call(addCoins, coins, id, amount, reason);
+    }
+
+    public void setLevel(UUID id, String name, int level) {
+        call(setLevel, game, id, name, level);
+    }
+
+    /** Sofortiger Stand eines Online-Spielers (-1 = unbekannt). */
+    public long getCoins(org.bukkit.entity.Player p) {
+        if (getCoins == null || coins == null) return -1;
+        try {
+            Object v = getCoins.invoke(coins, p);
+            return v instanceof Number n ? n.longValue() : -1;
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return -1;
+        }
+    }
+
+    /** Abziehen nur bei genug Guthaben; Ergebnis im Hauptthread. */
+    @SuppressWarnings("unchecked")
+    public void removeCoins(UUID id, long amount, String reason, java.util.function.Consumer<Boolean> done) {
+        if (removeCoins == null || coins == null) {
+            done.accept(false);
+            return;
+        }
+        try {
+            var f = (java.util.concurrent.CompletableFuture<Boolean>) removeCoins.invoke(coins, id, amount, reason);
+            f.whenComplete((ok, err) -> Bukkit.getScheduler().runTask(plugin, () -> done.accept(err == null && Boolean.TRUE.equals(ok))));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            done.accept(false);
+        }
     }
 
     private void call(Method m, Object target, Object... args) {

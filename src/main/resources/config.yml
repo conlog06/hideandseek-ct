@@ -52,6 +52,8 @@ rewards:
   taunt: {coins: 5, xp: 2}
   seeker-win: {coins: 30, xp: 20}
   participate: {coins: 5, xp: 5}
+  quest: {coins: 75, xp: 40}
+  achievement: {coins: 100, xp: 50}
 
 # Mitgelieferte Maps (Hello Neighbor, HAS Haus, Sägewerk, Gewächshaus) beim ersten Start automatisch importieren
 bundled-maps: true
@@ -80,8 +82,21 @@ network:
   # „Zur Lobby“ / Rundenende → dieser Server (BungeeCord/Velocity). Leer = nur Wartebereich
   lobby-server: Lobby
 
-# Optionales Ressourcenpaket für alle Spieler auf diesem Server
+# Eigenes HideAndSeek-Resourcepack (Icons, Waffenskins, Taunt-Sounds). Steckt im Plugin.
+# Ausgeliefert über einen eingebauten Webserver: public-address = IP/Domain des Servers, Port freigeben.
+# Oder eigene URL eintragen (dann sha1 dazu). Ohne Pack: Vanilla-Items und -Sounds.
 resource-pack:
+  enabled: true
+  required: false
+  prompt: '<aqua>HideAndSeek-Pack <gray>– eigene Icons, Waffenskins und Taunt-Sounds'
   url: ''
   sha1: ''
-  required: false
+  host:
+    public-address: ''
+    port: 8167
+
+# Automatische Updates von GitHub (Release → plugins/update, wird beim nächsten Neustart eingespielt)
+updater:
+  enabled: true
+  check-minutes: 30
+  repo: conlog06/hideandseek-ct

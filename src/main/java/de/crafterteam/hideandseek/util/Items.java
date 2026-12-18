@@ -14,13 +14,14 @@ import java.util.List;
 /** Item-Builder mit Tag (PersistentDataContainer), damit Hotbar-Items erkannt werden. */
 public final class Items {
 
-    private static NamespacedKey key;
+    private static NamespacedKey key, modelKey;
 
     private Items() {
     }
 
     public static void init(Plugin plugin) {
         key = new NamespacedKey(plugin, "item");
+        modelKey = new NamespacedKey(plugin, "model");
     }
 
     public static ItemStack make(Material mat, String tag, String name, String... lore) {
@@ -46,6 +47,21 @@ public final class Items {
             it.setItemMeta(meta);
         }
         return it;
+    }
+
+    /** Modell aus dem HideAndSeek-Pack merken (wird nur gesetzt, wenn der Spieler das Pack geladen hat). */
+    public static ItemStack model(ItemStack it, String model) {
+        ItemMeta meta = it.getItemMeta();
+        if (meta != null && model != null) {
+            meta.getPersistentDataContainer().set(modelKey, PersistentDataType.STRING, model);
+            it.setItemMeta(meta);
+        }
+        return it;
+    }
+
+    public static String model(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return null;
+        return it.getItemMeta().getPersistentDataContainer().get(modelKey, PersistentDataType.STRING);
     }
 
     public static String tag(ItemStack it) {

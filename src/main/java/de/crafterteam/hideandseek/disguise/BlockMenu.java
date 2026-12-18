@@ -18,12 +18,14 @@ public final class BlockMenu {
 
     public static void open(Arena arena, Player p) {
         List<Material> blocks = arena.map().blocks();
-        Gui gui = new Gui(3, "<dark_gray>Wähle deinen Block");
+        Gui gui = new Gui(3, arena.state().joinable() ? "<dark_gray>Wunschblock (Block-Pass)" : "<dark_gray>Wähle deinen Block");
         Disguise current = arena.disguises().get(p.getUniqueId());
+        var gp = arena.gp(p.getUniqueId());
+        Material chosen = current != null ? current.material() : gp != null ? gp.block : null;
         int[] slots = slots(blocks.size());
         for (int i = 0; i < blocks.size() && i < slots.length; i++) {
             Material m = blocks.get(i);
-            boolean sel = current != null && current.material() == m;
+            boolean sel = chosen == m;
             ItemStack icon = Items.make(m.isItem() ? m : Material.PAPER, null,
                     (sel ? "<ok>▶ " : "<txt>") + Msg.pretty(m),
                     "<dim>Kommt auf der Map mehrfach vor", "", sel ? "<ok>Ausgewählt" : "<acc>Klicke zum Verwandeln");

@@ -62,6 +62,12 @@ public final class Msg {
         p.sendActionBar(MM.deserialize(text));
     }
 
+    /** Fortschrittsbalken aus ▌-Zeichen */
+    public static String progress(double fraction, int length, String color) {
+        int filled = (int) Math.round(Math.max(0, Math.min(1, fraction)) * length);
+        return "<" + color + ">" + "▌".repeat(filled) + "<dim>" + "▌".repeat(length - filled);
+    }
+
     public static String esc(String raw) {
         return raw == null ? "" : MM.escapeTags(raw);
     }

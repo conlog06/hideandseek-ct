@@ -53,7 +53,21 @@ public final class HsCommand implements TabExecutor {
                 if (p != null) plugin.arenas().toLobby(p);
             }
             case "stats" -> stats(s, args.length > 1 ? args[1] : null);
-            case "shop" -> Msg.send(s, "<mut>Der Kosmetik-Shop (Waffenskins, Taunt-Sounds, Fund-Effekte) kommt mit <txt>Version 1.4<mut>.");
+            case "shop" -> {
+                if (p != null) plugin.cosmetics().openShop(p);
+            }
+            case "profil", "profile", "quests", "erfolge" -> {
+                if (p != null) de.crafterteam.hideandseek.progression.ProfileMenu.open(plugin, p);
+            }
+            case "top" -> top(s, args.length > 1 ? args[1] : "wins");
+            case "cosmetic" -> {
+                if (admin(s)) cosmetic(s, args);
+            }
+            case "update" -> {
+                if (!admin(s)) return true;
+                Msg.send(s, "<mut>Suche nach Updates …");
+                Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> plugin.updater().check(s));
+            }
             case "setup", "import", "maps", "map" -> {
                 if (admin(s)) setup.handle(s, sub, args);
             }
@@ -91,6 +105,49 @@ public final class HsCommand implements TabExecutor {
         return true;
     }
 
+    private void top(CommandSender s, String statName) {
+        StatsRepository.Stat stat = null;
+        for (StatsRepository.Stat st : StatsRepository.Stat.values())
+            if (st.column.equalsIgnoreCase(statName) || st.name().equalsIgnoreCase(statName)) stat = st;
+        if (stat == null) {
+            List<String> names = new ArrayList<>();
+            for (StatsRepository.Stat st : StatsRepository.Stat.values()) names.add(st.column);
+            Msg.send(s, "<bad>Unbekannt. <mut>" + String.join(", ", names));
+            return;
+        }
+        StatsRepository.Stat st = stat;
+        plugin.stats().top(st, 10, list -> {
+            Msg.send(s, "<pri><b>Top 10</b> <mut>– " + st.label);
+            int i = 1;
+            for (var e : list) Msg.send(s, "<acc>#" + i++ + " <txt>" + Msg.esc(e.getKey()) + " <dim>» <txt>" + e.getValue());
+            if (list.isEmpty()) Msg.send(s, "<mut>Noch keine Einträge.");
+        });
+    }
+
+    /** Für Lobby-Kisten/Season-Pass (Konsole, über ls_game_commands): hs cosmetic give {player} &lt;id&gt; */
+    private void cosmetic(CommandSender s, String[] args) {
+        if (args.length >= 2 && args[1].equalsIgnoreCase("list")) {
+            for (de.crafterteam.hideandseek.cosmetic.Cosmetic c : de.crafterteam.hideandseek.cosmetic.Cosmetic.values())
+                if (!c.free()) Msg.send(s, "<txt>" + c.id() + " <dim>· " + c.category.title + " · " + c.price + " Coins");
+            return;
+        }
+        if (args.length < 4) {
+            Msg.send(s, "<bad>/hs cosmetic give|take <spieler> <id> <dim>| /hs cosmetic list");
+            return;
+        }
+        de.crafterteam.hideandseek.cosmetic.Cosmetic c = de.crafterteam.hideandseek.cosmetic.Cosmetic.byId(args[3]);
+        if (c == null) {
+            Msg.send(s, "<bad>Unbekannte Kosmetik. <mut>/hs cosmetic list");
+            return;
+        }
+        @SuppressWarnings("deprecation")
+        org.bukkit.OfflinePlayer target = Bukkit.getOfflinePlayer(args[2]);
+        boolean give = args[1].equalsIgnoreCase("give");
+        if (give) plugin.cosmetics().give(target.getUniqueId(), args[2], c);
+        else plugin.data().edit(target.getUniqueId(), args[2], d -> d.cosmetics.remove(c.id()));
+        Msg.send(s, "<ok>" + c.title + (give ? " an " : " entfernt bei ") + Msg.esc(args[2]) + (give ? " vergeben." : "."));
+    }
+
     private Arena target(CommandSender s, String[] args) {
         Arena a = null;
         if (args.length > 1) {
@@ -111,10 +168,12 @@ public final class HsCommand implements TabExecutor {
 
     private void help(CommandSender s) {
         Msg.send(s, Msg.LOGO + " <dim>v" + plugin.getPluginMeta().getVersion());
-        Msg.send(s, "<txt>/hs join [arena] <dim>· <txt>/hs leave <dim>· <txt>/hs stats [spieler]");
+        Msg.send(s, "<txt>/hs join [arena] <dim>· <txt>/hs leave <dim>· <txt>/hs stats [spieler] <dim>· <txt>/hs top [stat]");
+        Msg.send(s, "<txt>/hs profil <dim>· <txt>/hs shop");
         if (s.hasPermission("hideandseek.admin")) {
             Msg.send(s, "<txt>/hs maps <dim>· <txt>/hs setup <map> <dim>· <txt>/hs import <datei|ordner> <id>");
-            Msg.send(s, "<txt>/hs setlobby <dim>· <txt>/hs start|stop [arena] <dim>· <txt>/hs arenas <dim>· <txt>/hs reload");
+            Msg.send(s, "<txt>/hs setlobby <dim>· <txt>/hs start|stop [arena] <dim>· <txt>/hs arenas <dim>· <txt>/hs reload <dim>· <txt>/hs update");
+            Msg.send(s, "<txt>/hs cosmetic give|take <spieler> <id> <dim>· <txt>/hs cosmetic list");
         }
     }
 
@@ -147,8 +206,9 @@ public final class HsCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String label, String @NotNull [] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            List<String> subs = new ArrayList<>(List.of("join", "leave", "stats", "shop"));
-            if (s.hasPermission("hideandseek.admin")) subs.addAll(List.of("maps", "setup", "import", "setlobby", "start", "stop", "arenas", "reload"));
+            List<String> subs = new ArrayList<>(List.of("join", "leave", "stats", "top", "profil", "shop"));
+            if (s.hasPermission("hideandseek.admin"))
+                subs.addAll(List.of("maps", "map", "setup", "import", "setlobby", "start", "stop", "arenas", "reload", "update", "cosmetic"));
             for (String x : subs) if (x.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(x);
         } else if (args.length == 2 && s.hasPermission("hideandseek.admin")) {
             switch (args[0].toLowerCase(Locale.ROOT)) {
@@ -158,6 +218,12 @@ public final class HsCommand implements TabExecutor {
                 case "import" -> {
                     String[] files = plugin.maps().importDir().list();
                     if (files != null) for (String f : files) if (f.toLowerCase(Locale.ROOT).startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(f);
+                }
+                case "top" -> {
+                    for (StatsRepository.Stat st : StatsRepository.Stat.values()) if (st.column.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(st.column);
+                }
+                case "cosmetic" -> {
+                    for (String x : List.of("give", "take", "list")) if (x.startsWith(args[1].toLowerCase(Locale.ROOT))) out.add(x);
                 }
                 case "start", "stop", "join" -> {
                     for (Arena a : plugin.arenas().all()) out.add(String.valueOf(a.id()));

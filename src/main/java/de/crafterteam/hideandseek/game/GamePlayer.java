@@ -18,6 +18,13 @@ public final class GamePlayer {
     public Material block;
     /** Modus-Stimme im Wartebereich: true = Infektion, false = Klassisch, null = keine */
     public Boolean voteInfection;
+    /** Map-Abstimmung: ID der gewählten Map */
+    public String voteMap;
+    /** Rollen-Pass: HIDER / SEEKER / null */
+    public Role prefer;
+    /** Abklingzeiten der Fähigkeiten (Zeitpunkt, ab dem wieder nutzbar) */
+    public final java.util.Map<de.crafterteam.hideandseek.ability.Ability, Long> ready = new java.util.EnumMap<>(de.crafterteam.hideandseek.ability.Ability.class);
+    public boolean swapUsed;
     public long tauntReady, lastTaunt, stunnedUntil, lastSwing, lastMiss, hideStart;
     public int finds, taunts;
     public boolean found;
@@ -44,6 +51,8 @@ public final class GamePlayer {
         startSeeker = false;
         tauntReady = lastTaunt = stunnedUntil = lastSwing = lastMiss = hideStart = 0;
         finds = taunts = 0;
+        ready.clear();
+        swapUsed = false;
         found = false;
         offline = false;
         lastLocation = null;

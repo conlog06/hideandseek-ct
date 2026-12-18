@@ -11,8 +11,6 @@ import de.crafterteam.hideandseek.util.Items;
 import de.crafterteam.hideandseek.util.Msg;
 import io.papermc.paper.event.player.AsyncChatEvent;
 import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
-import net.kyori.adventure.resource.ResourcePackInfo;
-import net.kyori.adventure.resource.ResourcePackRequest;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -49,9 +47,6 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.inventory.EquipmentSlot;
 
-import java.net.URI;
-import java.util.HexFormat;
-import java.util.UUID;
 
 /** Alle Spiel-Events: Hotbar-Items, Treffer, Schutz der Maps, Chat pro Arena, Join/Quit. */
 public final class GameListener implements Listener {
@@ -85,24 +80,11 @@ public final class GameListener implements Listener {
         e.joinMessage(null);
         plugin.ranks().applyTab(p);
         plugin.db().onJoin(p);
-        sendPack(p);
+        plugin.data().load(p);
+        plugin.pack().send(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) plugin.arenas().onJoin(p);
         }, 2L);
-    }
-
-    private void sendPack(Player p) {
-        String url = plugin.getConfig().getString("resource-pack.url", "");
-        if (url == null || url.isBlank()) return;
-        try {
-            String sha = plugin.getConfig().getString("resource-pack.sha1", "");
-            ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(UUID.nameUUIDFromBytes(url.getBytes()), URI.create(url),
-                    sha == null || sha.isBlank() ? "" : HexFormat.of().formatHex(HexFormat.of().parseHex(sha)));
-            p.sendResourcePacks(ResourcePackRequest.resourcePackRequest().packs(info)
-                    .required(plugin.getConfig().getBoolean("resource-pack.required", false)));
-        } catch (IllegalArgumentException ex) {
-            plugin.getLogger().warning("resource-pack.url ungültig: " + ex.getMessage());
-        }
     }
 
     @EventHandler
@@ -111,6 +93,7 @@ public final class GameListener implements Listener {
         e.quitMessage(null);
         plugin.arenas().onQuit(p);
         plugin.db().onQuit(p);
+        plugin.data().unload(p);
         plugin.bungee().forget(p.getUniqueId());
         Bukkit.getScheduler().runTask(plugin, () -> Visibility.refresh(plugin));
     }
@@ -155,16 +138,31 @@ public final class GameListener implements Listener {
     }
 
     private void item(Player p, Arena arena, String tag) {
+        de.crafterteam.hideandseek.ability.Ability ab = de.crafterteam.hideandseek.ability.Ability.byTag(tag);
+        if (ab != null) {
+            if (arena != null) arena.ability(p, ab);
+            return;
+        }
         switch (tag) {
             case "vote" -> {
                 if (arena != null) arena.openVote(p);
             }
-            case "stats" -> p.performCommand("hs stats");
+            case "mapvote" -> {
+                if (arena != null) arena.openMapVote(p);
+            }
+            case "role" -> {
+                if (arena != null) arena.openRolePass(p);
+            }
+            case "blockpick" -> {
+                if (arena != null && arena.map() != null && p.hasPermission("hideandseek.pass.block")) BlockMenu.open(arena, p);
+            }
+            case "quick" -> {
+                if (arena != null) arena.quickStart(p);
+            }
+            case "profile", "stats" -> de.crafterteam.hideandseek.progression.ProfileMenu.open(plugin, p);
+            case "shop" -> plugin.cosmetics().openShop(p);
             case "leave", "lobby" -> plugin.arenas().toLobby(p);
             case "again" -> plugin.arenas().quickJoin(p, null);
-            case "taunt" -> {
-                if (arena != null) arena.taunt(p, false);
-            }
             case "blocks" -> {
                 if (arena == null) return;
                 if (arena.state() == ArenaState.HIDING) BlockMenu.open(arena, p);

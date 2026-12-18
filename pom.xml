@@ -6,7 +6,7 @@
 
     <groupId>de.crafterteam</groupId>
     <artifactId>HideAndSeek</artifactId>
-    <version>1.1.0</version>
+    <version>1.5.0</version>
     <packaging>jar</packaging>
     <name>HideAndSeek</name>
 
@@ -20,6 +20,10 @@
             <id>papermc</id>
             <url>https://repo.papermc.io/repository/maven-public/</url>
         </repository>
+        <repository>
+            <id>placeholderapi</id>
+            <url>https://repo.extendedclip.com/releases/</url>
+        </repository>
     </repositories>
 
     <dependencies>
@@ -27,6 +31,12 @@
             <groupId>io.papermc.paper</groupId>
             <artifactId>paper-api</artifactId>
             <version>26.3.build.214-stable</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>me.clip</groupId>
+            <artifactId>placeholderapi</artifactId>
+            <version>2.11.6</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
@@ -46,6 +56,7 @@
                 <filtering>false</filtering>
                 <includes>
                     <include>maps/**</include>
+                    <include>*.zip</include>
                 </includes>
             </resource>
         </resources>

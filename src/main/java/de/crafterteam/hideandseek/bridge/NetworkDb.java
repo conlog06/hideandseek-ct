@@ -290,6 +290,54 @@ public final class NetworkDb {
         });
     }
 
+    public boolean coinsAvailable() {
+        return enabled && playersTable;
+    }
+
+    /** Guthaben aus ls_players; Callback im Hauptthread (-1 = Fehler). */
+    public void balance(UUID id, Consumer<Long> done) {
+        run(con -> {
+            long v = -1;
+            try (PreparedStatement ps = con.prepareStatement("select coins from ls_players where uuid = ?")) {
+                ps.setString(1, id.toString());
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) v = rs.getLong(1);
+                }
+            }
+            long r = v;
+            Bukkit.getScheduler().runTask(plugin, () -> done.accept(r));
+        }, () -> Bukkit.getScheduler().runTask(plugin, () -> done.accept(-1L)));
+    }
+
+    /** Atomar abziehen, nur wenn genug da ist. */
+    public void spend(UUID id, long amount, Consumer<Boolean> done) {
+        run(con -> {
+            int n;
+            try (PreparedStatement ps = con.prepareStatement("update ls_players set coins = coins - ? where uuid = ? and coins >= ?")) {
+                ps.setLong(1, amount);
+                ps.setString(2, id.toString());
+                ps.setLong(3, amount);
+                n = ps.executeUpdate();
+            }
+            boolean ok = n > 0;
+            Bukkit.getScheduler().runTask(plugin, () -> done.accept(ok));
+        }, () -> Bukkit.getScheduler().runTask(plugin, () -> done.accept(false)));
+    }
+
+    /** Bestenliste aus hs_stats (Callback im Hauptthread). */
+    public void top(String column, int limit, Consumer<List<Map.Entry<String, Long>>> done) {
+        run(con -> {
+            List<Map.Entry<String, Long>> l = new ArrayList<>();
+            try (PreparedStatement ps = con.prepareStatement("select name, " + column + " from hs_stats order by " + column + " desc limit ?")) {
+                ps.setInt(1, limit);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) l.add(Map.entry(rs.getString(1), rs.getLong(2)));
+                }
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> done.accept(l));
+        }, () -> Bukkit.getScheduler().runTask(plugin, () -> done.accept(List.of())));
+    }
+
     /** Coins direkt ins gemeinsame Lobby-Guthaben (wenn keine CoinAPI auf diesem Server). */
     public void addCoins(UUID id, long amount) {
         if (!enabled || amount <= 0) return;

@@ -24,6 +24,36 @@ Kurze Runden (4–24 Spieler, 30 s Verstecken + 5 Min. Suche), mehrere Arenen pr
 4. **Suchphase** (5 Min.) – Seeker schlagen auf verdächtige Blöcke.
 5. **Ende** – Ergebnis, Coins & XP, dann „Nochmal“ oder „Zur Lobby“.
 
+## Fähigkeiten (1.2)
+| Fähigkeit | Rolle | Abklingzeit | Wirkung |
+|---|---|---|---|
+| Taunt | Hider | 20 s | Ton & Partikel am eigenen Block, +5 Coins |
+| Köder | Hider | 45 s | stellt 20 s einen falschen Hider-Block neben dich |
+| Sprint | Hider | 30 s | 3 s Speed II |
+| Blockwechsel | Hider | 1× pro Runde | anderen Block aus der Liste wählen |
+| Sonar | Seeker | 25 s | Entfernung zum nächsten Hider in der Actionbar |
+| Scanner | Seeker | 60 s | 8 Blöcke Umkreis: Hider-Blöcke leuchten 2 s (nur für dich) |
+| Feuerwerk | Seeker | 40 s | Funken an allen Hidern, ohne Position im Chat |
+
+**Map-Vote:** 3 zufällige Maps im Wartebereich, entschieden 10 s vor Start (Gleichstand = Zufall).
+
+## Progression (1.3)
+- **Level** aus XP (100 XP für Level 2, danach +50 pro Level) – im Scoreboard, Profil und ans LobbySystem gemeldet
+- **Erfolge:** Erster Fund, Unsichtbar (10 Runden überlebt), Spürnase (5 Funde in einer Runde), Frecher Fass (50 Taunts), Jäger, Stammgast, Geduldig, Letzter Überlebender, Seuche, Veteran – je 100 Coins + 50 XP
+- **Tagesquests:** 3 pro Tag (z. B. „Finde 8 Hider“), je 75 Coins + 40 XP
+- **Profil** (Buch im Wartebereich, `/hs profil`) · **Bestenlisten** `/hs top [wins|finds|…]`, in der Lobby per `/setleaderboard hideandseek_wins`
+- **PlaceholderAPI:** `%hs_wins%`, `%hs_finds%`, `%hs_level%`, `%hs_arena_state%`, `%hs_games%`, `%hs_taunts%`, `%hs_role%`, `%hs_map%`, `%hs_players%` …
+
+## Kosmetik & Rang-Pässe (1.4)
+- **Shop** (Smaragd, `/hs shop`): Seeker-Waffenskins (Goldklinge, Fliegenklatsche, Detektiv-Lupe, Bratpfanne), Taunt-Sounds (Hupe, Boing, Quietscheente, Kuckuck, Pfiff), Fund-Effekte (Konfetti, Herzen, Blitz, Rauchwolke, Feuerwerk), Siegestänze – bezahlt mit dem gemeinsamen Lobby-Guthaben. Nur Optik, nie ein Vorteil.
+- **Lobby-Kisten / Season-Pass:** Spielmodus-Belohnung im LobbySystem mit `game: hideandseek` und Befehl `hs cosmetic give {player} <id>` (Liste: `/hs cosmetic list`)
+- **Rang-Pässe** (Rechte): `hideandseek.pass.block` (Wunschblock vorab), `hideandseek.pass.role` (Seeker/Hider bevorzugen), `hideandseek.vipstart` (Countdown auf 10 s)
+
+## Resourcepack
+Eigenes Pack im Plugin (Icons für alle Fähigkeiten & Menüs, Waffenskins, 5 Taunt-Sounds, Spiel-Sounds), gebaut mit `tools/build_pack.py`.
+Ausgeliefert über einen eingebauten Webserver: `resource-pack.host.public-address` (IP/Domain) setzen und Port **8167** freigeben – oder eine eigene URL eintragen.
+Wer das Pack ablehnt, bekommt Vanilla-Items und -Sounds (keine fehlenden Texturen).
+
 ## Verwandlung
 - Hider sind für alle anderen unsichtbar; ein **BlockDisplay** folgt ihnen.
 - **4 s still stehen** → Einrasten im Blockraster: alle anderen sehen einen echten Block (Fake-Block per `sendBlockChange`), eine **Interaction** ist die Trefferfläche. Ton + Actionbar „■ Solide“.
@@ -50,6 +80,9 @@ Ohne LobbySystem auf dem Server schreibt HideAndSeek den Heartbeat (`ls_servers`
 | `/hs join [arena]` | – | Arena betreten |
 | `/hs leave` | – | zurück in die Lobby |
 | `/hs stats [spieler]` | – | Statistiken |
+| `/hs profil` · `/hs shop` · `/hs top [stat]` | – | Profil, Kosmetik-Shop, Bestenliste |
+| `/hs cosmetic give\|take <spieler> <id>` · `list` | `hideandseek.admin` | Kosmetik vergeben (Konsole/Kisten) |
+| `/hs update` | `hideandseek.admin` | Update jetzt suchen |
 | `/hs maps` | `hideandseek.admin` | Maps & Status |
 | `/hs setup <map>` | `hideandseek.admin` | Map einrichten (Werkzeuge: Hider-Spawn, Seeker-Käfig, Grenze, Blockliste, Vorschlag, Speichern) |
 | `/hs import <datei\|ordner> <id> [Name]` | `hideandseek.admin` | Welt-Ordner, `.zip` oder `.schem` aus `plugins/HideAndSeek/import/` |
@@ -73,7 +106,8 @@ buttons: {'2 3 -6': -2.5 12 -17.5}   # Knopf drücken = Teleport
 ## Roadmap
 - [x] **1.0 – Kern:** Phasen, Rollen, Verwandlung inkl. Solid-Block, Taunt, Maps, Setup-Wizard, lokale Stats
 - [x] **1.1 – Netzwerk:** LobbySystem- und BungeeSystem-Bridge, MySQL, Coins, Party-Join, Modus ohne Infektion
-- [ ] 1.2 – Fähigkeiten: Köder, Sprint, Sonar, Scanner, Feuerwerk, Blockwechsel; Map-Vote
-- [ ] 1.3 – Progression: Level, Erfolge, Daily Quests, Leaderboards, PlaceholderAPI
-- [ ] 1.4 – Kosmetik: Shop, Crates- und Season-Pass-Belohnungen, Rang-Pässe
-- [ ] 1.5 – Inhalte: weitere Maps, Auto-Updater, Balancing
+- [x] 1.2 – Fähigkeiten: Köder, Sprint, Sonar, Scanner, Feuerwerk, Blockwechsel; Map-Vote
+- [x] 1.3 – Progression: Level, Erfolge, Daily Quests, Leaderboards, PlaceholderAPI
+- [x] 1.4 – Kosmetik: Shop, Kisten-/Season-Pass-Befehl, Rang-Pässe, eigenes Resourcepack
+- [x] 1.5 – Auto-Updater (`/hs update`), 4 Maps
+- [ ] Balancing nach Testrunden

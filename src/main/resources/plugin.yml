@@ -13,5 +13,14 @@ commands:
     aliases: [hideandseek, hns]
 permissions:
   hideandseek.admin:
-    description: Maps einrichten, Runden erzwingen, Config neu laden
+    description: Maps einrichten, Runden erzwingen, Config neu laden, Kosmetik vergeben
+    default: op
+  hideandseek.pass.block:
+    description: Block-Pass – Wunschblock vorab wählen
+    default: op
+  hideandseek.pass.role:
+    description: Rollen-Pass – Seeker oder Hider bevorzugen
+    default: op
+  hideandseek.vipstart:
+    description: VIP-Start – Countdown im Wartebereich auf 10 Sekunden
     default: op

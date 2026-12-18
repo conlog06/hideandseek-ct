@@ -23,6 +23,10 @@ public final class Disguise {
     long solidSince;
     long immuneUntil;
     long longestSolidMs;
+    /** Köder: kein Spieler dahinter, verschwindet nach expires */
+    boolean decoy;
+    UUID decoyOwner;
+    long expires;
 
     Disguise(UUID owner, Material material) {
         this.owner = owner;
@@ -35,6 +39,14 @@ public final class Disguise {
 
     public Material material() {
         return material;
+    }
+
+    public boolean decoy() {
+        return decoy;
+    }
+
+    public UUID decoyOwner() {
+        return decoyOwner;
     }
 
     public boolean solid() {

@@ -3,16 +3,23 @@ package de.crafterteam.hideandseek;
 import de.crafterteam.hideandseek.arena.ArenaManager;
 import de.crafterteam.hideandseek.arena.MapCopier;
 import de.crafterteam.hideandseek.bridge.BungeeBridge;
+import de.crafterteam.hideandseek.bridge.Coins;
 import de.crafterteam.hideandseek.bridge.LobbyBridge;
 import de.crafterteam.hideandseek.bridge.NetworkDb;
 import de.crafterteam.hideandseek.bridge.Ranks;
 import de.crafterteam.hideandseek.command.HsCommand;
+import de.crafterteam.hideandseek.cosmetic.Cosmetics;
 import de.crafterteam.hideandseek.game.GameListener;
+import de.crafterteam.hideandseek.game.Kits;
 import de.crafterteam.hideandseek.map.MapImporter;
 import de.crafterteam.hideandseek.map.MapRegistry;
 import de.crafterteam.hideandseek.map.SetupWizard;
+import de.crafterteam.hideandseek.pack.ResourcePack;
+import de.crafterteam.hideandseek.progression.DataStore;
+import de.crafterteam.hideandseek.progression.Progression;
 import de.crafterteam.hideandseek.stats.Rewards;
 import de.crafterteam.hideandseek.stats.StatsRepository;
+import de.crafterteam.hideandseek.update.Updater;
 import de.crafterteam.hideandseek.util.Items;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
@@ -35,11 +42,18 @@ public final class HideAndSeek extends JavaPlugin {
     private NetworkDb db;
     private BungeeBridge bungee;
     private Ranks ranks;
+    private DataStore data;
+    private Progression progression;
+    private Cosmetics cosmetics;
+    private Coins coins;
+    private ResourcePack pack;
+    private Updater updater;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Items.init(this);
+        Kits.init(this);
         MapCopier.cleanup(this);
 
         lobby = new LobbyBridge(this);
@@ -52,15 +66,25 @@ public final class HideAndSeek extends JavaPlugin {
         maps = new MapRegistry(this);
         setup = new SetupWizard(this);
         arenas = new ArenaManager(this);
+        data = new DataStore(this);
+        progression = new Progression(this);
+        cosmetics = new Cosmetics(this);
+        coins = new Coins(this);
+        pack = new ResourcePack(this);
+        updater = new Updater(this, getFile());
 
         db.start();
         stats.start();
+        data.start();
+        pack.start();
+        updater.start();
         bungee.start();
         maps.load();
         arenas.start();
 
         getServer().getPluginManager().registerEvents(new GameListener(this), this);
         getServer().getPluginManager().registerEvents(setup, this);
+        getServer().getPluginManager().registerEvents(pack, this);
         PluginCommand cmd = getCommand("hs");
         if (cmd != null) {
             HsCommand hs = new HsCommand(this);
@@ -72,7 +96,12 @@ public final class HideAndSeek extends JavaPlugin {
         Bukkit.getScheduler().runTask(this, () -> {
             lobby.init();
             maps.installBundled();
-            for (Player p : Bukkit.getOnlinePlayers()) arenas.onJoin(p);
+            if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) de.crafterteam.hideandseek.bridge.Placeholders.hook(this);
+            for (Player p : Bukkit.getOnlinePlayers()) {
+                data.load(p);
+                pack.send(p);
+                arenas.onJoin(p);
+            }
         });
         getLogger().info("HideAndSeek " + getPluginMeta().getVersion() + " – " + arenas.all().size() + " Arenen, " + maps.all().size() + " Maps.");
     }
@@ -82,6 +111,8 @@ public final class HideAndSeek extends JavaPlugin {
         if (setup != null) setup.finishAll();
         if (arenas != null) arenas.shutdown();
         if (stats != null) stats.flush();
+        if (data != null) data.saveAll();
+        if (pack != null) pack.stop();
         if (db != null) db.stop();
     }
 
@@ -123,5 +154,29 @@ public final class HideAndSeek extends JavaPlugin {
 
     public Ranks ranks() {
         return ranks;
+    }
+
+    public DataStore data() {
+        return data;
+    }
+
+    public Progression progression() {
+        return progression;
+    }
+
+    public Cosmetics cosmetics() {
+        return cosmetics;
+    }
+
+    public Coins coins() {
+        return coins;
+    }
+
+    public ResourcePack pack() {
+        return pack;
+    }
+
+    public Updater updater() {
+        return updater;
     }
 }

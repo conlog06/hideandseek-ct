@@ -74,6 +74,7 @@ public final class StatsRepository {
     /** Werte addieren (LONGEST_HIDE: Maximum). */
     public void add(UUID id, String name, Map<Stat, Long> delta) {
         if (delta.isEmpty()) return;
+        plugin.progression().onStats(id, new EnumMap<>(delta));
         if (!mysql()) {
             String base = "players." + id;
             local.set(base + ".name", name);
@@ -147,6 +148,22 @@ public final class StatsRepository {
             Entry result = e;
             Bukkit.getScheduler().runTask(plugin, () -> done.accept(result));
         }, () -> Bukkit.getScheduler().runTask(plugin, () -> done.accept(null)));
+    }
+
+    /** Bestenliste (Name → Wert), Callback im Hauptthread. */
+    public void top(Stat stat, int limit, Consumer<java.util.List<Map.Entry<String, Long>>> done) {
+        if (mysql()) {
+            plugin.db().top(stat.column, limit, done);
+            return;
+        }
+        java.util.List<Map.Entry<String, Long>> l = new java.util.ArrayList<>();
+        ConfigurationSection players = local.getConfigurationSection("players");
+        if (players != null) for (String k : players.getKeys(false)) {
+            ConfigurationSection s = players.getConfigurationSection(k);
+            if (s != null) l.add(Map.entry(s.getString("name", "?"), s.getLong(stat.column)));
+        }
+        l.sort(Map.Entry.<String, Long>comparingByValue().reversed());
+        done.accept(l.subList(0, Math.min(limit, l.size())));
     }
 
     public void flush() {

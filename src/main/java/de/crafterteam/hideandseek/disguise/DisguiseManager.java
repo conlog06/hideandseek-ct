@@ -102,10 +102,39 @@ public final class DisguiseManager {
 
     // ── Tick ─────────────────────────────────────────────────────
 
+    /** Köder: falscher eingerasteter Block (für alle sichtbar), verschwindet nach durationMs oder beim ersten Treffer. */
+    public boolean addDecoy(Player owner, Material mat, Block b, long durationMs) {
+        if (!SolidBlockHandler.canSolidify(b)) return false;
+        for (Disguise o : byOwner.values()) if (b.equals(o.solid)) return false;
+        Disguise d = new Disguise(UUID.randomUUID(), mat);
+        d.decoy = true;
+        d.decoyOwner = owner.getUniqueId();
+        d.expires = System.currentTimeMillis() + durationMs;
+        d.solid = b;
+        d.solidSince = System.currentTimeMillis();
+        d.hitbox = b.getWorld().spawn(b.getLocation().add(0.5, -0.01, 0.5), Interaction.class, e -> {
+            e.setInteractionWidth(1.02f);
+            e.setInteractionHeight(1.02f);
+            e.setResponsive(true);
+            e.setPersistent(false);
+        });
+        byOwner.put(d.owner, d);
+        byHitbox.put(d.hitbox.getUniqueId(), d);
+        SolidBlockHandler.show(arena.online(), b, mat.createBlockData());
+        return true;
+    }
+
     public void tick() {
         tick++;
         int solidAfter = Math.max(1, arena.plugin().getConfig().getInt("solid-after", 4)) * 20;
+        long now = System.currentTimeMillis();
+        List<UUID> expired = new ArrayList<>();
         for (Disguise d : byOwner.values()) {
+            if (d.decoy) {
+                if (now >= d.expires) expired.add(d.owner);
+                else if (tick % 40 == 0) SolidBlockHandler.show(receivers(d), d.solid, d.material.createBlockData());
+                continue;
+            }
             Player p = Bukkit.getPlayer(d.owner);
             if (p == null || !p.getWorld().equals(arena.world())) continue;
             Location loc = p.getLocation();
@@ -138,6 +167,7 @@ public final class DisguiseManager {
                         : "<acc>Einrasten in " + secs + " s …");
             }
         }
+        for (UUID id : expired) remove(id);
     }
 
     @SuppressWarnings("deprecation")
@@ -151,7 +181,7 @@ public final class DisguiseManager {
         d.display.setBlock(AIR);
         d.hitbox.teleport(b.getLocation().add(0.5, -0.01, 0.5));
         SolidBlockHandler.show(receivers(d), b, d.material.createBlockData());
-        p.playSound(p.getLocation(), Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
+        arena.plugin().pack().playTo(p, p.getLocation(), "game.solid", Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
         Msg.bar(p, "<ok>■ Solide <dim>· <mut>" + Msg.pretty(d.material));
     }
 
@@ -198,7 +228,7 @@ public final class DisguiseManager {
         Disguise best = null;
         double bestDist = Double.MAX_VALUE;
         for (Disguise d : byOwner.values()) {
-            if (d.owner.equals(seeker.getUniqueId())) continue;
+            if (d.owner.equals(seeker.getUniqueId()) || seeker.getUniqueId().equals(d.decoyOwner)) continue;
             BoundingBox box = d.box();
             if (box == null) continue;
             RayTraceResult r = box.rayTrace(start, dir, reach);

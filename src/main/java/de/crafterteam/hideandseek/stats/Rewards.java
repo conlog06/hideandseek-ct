@@ -37,17 +37,19 @@ public final class Rewards {
     public void give(UUID id, String name, Kind kind) {
         int coins = plugin.getConfig().getInt("rewards." + kind.key + ".coins", 0);
         int xp = plugin.getConfig().getInt("rewards." + kind.key + ".xp", 0);
-        if (coins > 0) {
-            if (plugin.lobby().coinsActive()) plugin.lobby().addCoins(id, coins, "hideandseek_" + kind.key.replace('-', '_'));
-            else plugin.db().addCoins(id, coins);
-        }
+        giveRaw(id, name, coins, xp, kind == Kind.TAUNT ? null : kind.label);
+    }
+
+    /** label null = keine Chat-Meldung */
+    public void giveRaw(UUID id, String name, int coins, int xp, String label) {
+        if (coins > 0) plugin.coins().add(id, coins, "hideandseek");
         if (xp > 0) plugin.lobby().addXp(id, xp);
         Map<StatsRepository.Stat, Long> d = new EnumMap<>(StatsRepository.Stat.class);
         if (coins > 0) d.put(StatsRepository.Stat.COINS, (long) coins);
         if (xp > 0) d.put(StatsRepository.Stat.XP, (long) xp);
-        plugin.stats().add(id, name, d);
+        plugin.stats().add(id, name == null ? "?" : name, d);
         Player p = Bukkit.getPlayer(id);
-        if (p != null && (coins > 0 || xp > 0) && kind != Kind.TAUNT)
-            Msg.send(p, "<acc>+" + coins + " Coins <dim>· <info>+" + xp + " XP <dim>(" + kind.label + ")");
+        if (p != null && (coins > 0 || xp > 0) && label != null)
+            Msg.send(p, "<acc>+" + coins + " Coins <dim>· <info>+" + xp + " XP <dim>(" + label + ")");
     }
 }

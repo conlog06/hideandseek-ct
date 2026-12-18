@@ -65,6 +65,10 @@ public final class Arena {
     private int timer, round, ticks, phaseLength;
     private long seekStart;
     private final int taskId;
+    /** Map-Abstimmung: bis zu 3 Maps, entschieden 10 s vor Start */
+    private final List<GameMap> candidates = new ArrayList<>();
+    private final List<UUID> winners = new ArrayList<>();
+    private int danceStep;
 
     public Arena(HideAndSeek plugin, int id) {
         this.plugin = plugin;
@@ -160,15 +164,22 @@ public final class Arena {
     /** In den Wartebereich. */
     public boolean join(Player p) {
         if (!state.joinable() || !hasRoom() || players.containsKey(p.getUniqueId())) return false;
-        if (map == null) pickMap();
+        if (!hasMap()) pickMap();
         GamePlayer gp = new GamePlayer(p);
+        var data = plugin.data().get(p);
+        if (data != null && data.preferredRole != null && p.hasPermission("hideandseek.pass.role")) {
+            try {
+                gp.prefer = Role.valueOf(data.preferredRole);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
         players.put(p.getUniqueId(), gp);
         plugin.arenas().index(p, this);
         p.teleport(plugin.arenas().waitingLobby());
-        Kits.waiting(p, plugin.getConfig().getBoolean("mode-vote", true));
+        giveWaitingKit(p);
         p.showBossBar(bar);
         broadcast("<ok>+ <txt>" + Msg.esc(p.getName()) + " <dim>(" + players.size() + "/" + maxPlayers() + ")");
-        if (map == null) Msg.send(p, "<bad>Es ist noch keine Map spielbar. <mut>Ein Admin muss eine einrichten (/hs maps).");
+        if (!hasMap()) Msg.send(p, "<bad>Es ist noch keine Map spielbar. <mut>Ein Admin muss eine einrichten (/hs maps).");
         Visibility.refresh(plugin);
         updateBoards();
         return true;
@@ -238,7 +249,7 @@ public final class Arena {
                 : (gp.hider() ? map.hiderSpawn() : map.seekerSpawn()).in(world);
         p.teleport(to);
         if (gp.hider()) {
-            Kits.hider(p);
+            Kits.hider(p, state == ArenaState.HIDING);
             disguises.apply(p, gp.block != null ? gp.block : randomBlock());
         } else {
             Kits.seeker(p, state == ArenaState.SEEKING);
@@ -269,6 +280,13 @@ public final class Arena {
                 plugin.getLogger().warning("Arena " + id + " Tick: " + e);
             }
         }
+        if (state == ArenaState.ENDING && ticks % 10 == 0 && !winners.isEmpty()) {
+            danceStep++;
+            for (UUID w : winners) {
+                Player p = Bukkit.getPlayer(w);
+                if (p != null && world != null && p.getWorld().equals(world)) plugin.cosmetics().dance(p, danceStep);
+            }
+        }
         if (ticks % 20 == 0) {
             try {
                 second();
@@ -282,11 +300,11 @@ public final class Arena {
         expireOffline();
         switch (state) {
             case WAITING -> {
-                if (map == null && !players.isEmpty()) pickMap();
-                if (map != null && players.size() >= minPlayers()) startCountdown(cfg("countdown", 30));
+                if (!hasMap() && !players.isEmpty()) pickMap();
+                if (hasMap() && players.size() >= minPlayers()) startCountdown(cfg("countdown", 30));
             }
             case COUNTDOWN -> {
-                if (map == null) {
+                if (!hasMap()) {
                     // Keine spielbare Map mehr (z. B. Laden fehlgeschlagen)
                     state = ArenaState.WAITING;
                     broadcast("<bad>Keine spielbare Map – Countdown abgebrochen.");
@@ -294,7 +312,9 @@ public final class Arena {
                 }
                 if (!players.isEmpty() && players.size() >= maxPlayers()) timer = Math.min(timer, cfg("countdown-full", 10));
                 timer--;
+                if (map == null && timer <= 10) decideMap();
                 if (timer <= 0) {
+                    if (map == null) decideMap();
                     if (world == null) {
                         timer = 1;
                         if (!loading) loadWorld();
@@ -302,7 +322,7 @@ public final class Arena {
                     } else startHiding();
                 } else if (timer <= 5 || timer == 10) {
                     for (Player p : online()) {
-                        title(p, "<pri>" + timer, "<mut>Map: <txt>" + Msg.esc(map.name()));
+                        title(p, "<pri>" + timer, map == null ? "<mut>Map-Abstimmung läuft" : "<mut>Map: <txt>" + Msg.esc(map.name()));
                         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1f);
                     }
                 }
@@ -342,16 +362,134 @@ public final class Arena {
         if (!gone.isEmpty()) afterLeave();
     }
 
+    /** Bis zu 3 spielbare Maps zur Abstimmung (möglichst nicht die letzte). Nur eine Map → steht direkt fest. */
     private void pickMap() {
-        map = plugin.maps().random(lastMap);
+        candidates.clear();
+        List<GameMap> l = new ArrayList<>(plugin.maps().playable());
+        java.util.Collections.shuffle(l);
+        if (l.size() > 1 && lastMap != null) l.removeIf(m -> m.id().equals(lastMap.id()));
+        for (GameMap m : l) if (candidates.size() < 3) candidates.add(m);
+        map = candidates.size() == 1 ? candidates.getFirst() : null;
+        for (GamePlayer gp : players.values()) gp.voteMap = null;
+    }
+
+    public boolean hasMap() {
+        return map != null || !candidates.isEmpty();
+    }
+
+    public List<GameMap> candidates() {
+        return candidates;
+    }
+
+    /** Abstimmung auswerten (Gleichstand = Zufall) und die Map laden. */
+    private void decideMap() {
+        if (map != null) return;
+        candidates.removeIf(m -> !plugin.maps().playable(m));
+        if (candidates.isEmpty()) {
+            pickMap();
+            if (candidates.isEmpty()) return;
+            if (map != null) {
+                loadWorld();
+                return;
+            }
+        }
+        Map<String, Integer> votes = new java.util.HashMap<>();
+        for (GamePlayer gp : players.values()) if (gp.voteMap != null) votes.merge(gp.voteMap, 1, Integer::sum);
+        int best = -1;
+        List<GameMap> top = new ArrayList<>();
+        for (GameMap m : candidates) {
+            int v = votes.getOrDefault(m.id(), 0);
+            if (v > best) {
+                best = v;
+                top.clear();
+            }
+            if (v == best) top.add(m);
+        }
+        map = top.get(ThreadLocalRandom.current().nextInt(top.size()));
+        broadcast("<mut>Map: <txt><b>" + Msg.esc(map.name()) + "</b> <dim>(" + best + (best == 1 ? " Stimme)" : " Stimmen)"));
+        loadWorld();
+        for (Player p : online()) giveWaitingKit(p);
+    }
+
+    private void giveWaitingKit(Player p) {
+        Kits.waiting(p, plugin.getConfig().getBoolean("mode-vote", true), map == null && candidates.size() > 1, map != null);
+    }
+
+    public void openMapVote(Player p) {
+        GamePlayer gp = players.get(p.getUniqueId());
+        if (gp == null || map != null || candidates.size() < 2) {
+            Msg.send(p, "<mut>Die Map steht schon fest.");
+            return;
+        }
+        Gui gui = new Gui(3, "<dark_gray>Map-Abstimmung");
+        Map<String, Integer> votes = new java.util.HashMap<>();
+        for (GamePlayer o : players.values()) if (o.voteMap != null) votes.merge(o.voteMap, 1, Integer::sum);
+        int[] slots = {11, 13, 15};
+        for (int i = 0; i < candidates.size() && i < 3; i++) {
+            GameMap m = candidates.get(i);
+            boolean mine = m.id().equals(gp.voteMap);
+            Material icon = m.blocks().isEmpty() ? Material.FILLED_MAP : m.blocks().getFirst();
+            gui.set(slots[i], Items.glow(Items.make(icon.isItem() ? icon : Material.FILLED_MAP, null, "<txt><b>" + Msg.esc(m.name()),
+                    "<mut>Stimmen: <txt>" + votes.getOrDefault(m.id(), 0), "<mut>Blöcke: <txt>" + m.blocks().size(), "",
+                    mine ? "<ok>Deine Stimme" : "<acc>Klicke zum Abstimmen"), mine), pl -> {
+                GamePlayer g = players.get(pl.getUniqueId());
+                if (g == null || map != null) return;
+                g.voteMap = m.id();
+                pl.closeInventory();
+                pl.playSound(pl.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1f);
+                Msg.send(pl, "<mut>Stimme für <txt>" + Msg.esc(m.name()) + "<mut> gezählt.");
+                updateBoards();
+            });
+        }
+        gui.fill().open(p);
+    }
+
+    /** Rollen-Pass: Seeker/Hider bevorzugen. */
+    public void openRolePass(Player p) {
+        GamePlayer gp = players.get(p.getUniqueId());
+        if (gp == null || !p.hasPermission("hideandseek.pass.role")) return;
+        Gui gui = new Gui(3, "<dark_gray>Rollen-Pass");
+        Role[] roles = {Role.HIDER, null, Role.SEEKER};
+        int[] slots = {11, 13, 15};
+        for (int i = 0; i < 3; i++) {
+            Role r = roles[i];
+            boolean sel = gp.prefer == r;
+            String name = r == null ? "<txt><b>Egal" : r.label();
+            Material icon = r == Role.HIDER ? Material.OAK_PLANKS : r == Role.SEEKER ? Material.IRON_SWORD : Material.GRAY_DYE;
+            gui.set(slots[i], Items.glow(Items.make(icon, null, name, sel ? "<ok>Ausgewählt" : "<acc>Klicke zum Bevorzugen"), sel), pl -> {
+                GamePlayer g = players.get(pl.getUniqueId());
+                if (g == null) return;
+                g.prefer = r;
+                plugin.data().edit(pl.getUniqueId(), pl.getName(), d -> d.preferredRole = r == null ? null : r.name());
+                pl.closeInventory();
+                Msg.send(pl, "<mut>Bevorzugte Rolle: " + (r == null ? "<txt>egal" : r.label()));
+            });
+        }
+        gui.fill().open(p);
+    }
+
+    /** VIP-Start: Countdown auf 10 Sekunden. */
+    public void quickStart(Player p) {
+        if (!p.hasPermission("hideandseek.vipstart")) return;
+        if (state == ArenaState.WAITING) {
+            Msg.send(p, "<bad>Es fehlen noch Spieler <dim>(" + players.size() + "/" + minPlayers() + ")");
+            return;
+        }
+        if (state != ArenaState.COUNTDOWN || timer <= 10) {
+            Msg.send(p, "<mut>Die Runde startet sowieso gleich.");
+            return;
+        }
+        timer = 10;
+        broadcast("<acc>" + Msg.esc(p.getName()) + " <mut>hat den Schnellstart benutzt.");
     }
 
     private void startCountdown(int seconds) {
         state = ArenaState.COUNTDOWN;
         timer = seconds;
         phaseLength = seconds;
-        loadWorld();
-        broadcast("<ok>Genug Spieler! <mut>Die Runde startet in <txt>" + seconds + " s<mut> auf <txt>" + Msg.esc(map.name()) + "<mut>.");
+        if (map != null) loadWorld();
+        broadcast("<ok>Genug Spieler! <mut>Die Runde startet in <txt>" + seconds + " s"
+                + (map != null ? "<mut> auf <txt>" + Msg.esc(map.name()) + "<mut>." : "<mut> – stimmt jetzt über die Map ab!"));
     }
 
     private void cancelCountdown() {
@@ -362,7 +500,8 @@ public final class Arena {
     /** Admin: sofort starten (ab 2 Spielern). */
     public boolean forceStart() {
         if (!state.joinable() || players.size() < 2) return false;
-        if (map == null) pickMap();
+        if (!hasMap()) pickMap();
+        if (map == null) decideMap();
         if (map == null) return false;
         forced = true;
         if (state == ArenaState.WAITING) startCountdown(5);
@@ -374,7 +513,10 @@ public final class Arena {
         if (world != null || loading || map == null) return;
         if (!plugin.maps().playable(map)) {
             map = plugin.maps().random(null);
-            if (map == null) return;
+            if (map == null) {
+                candidates.clear();
+                return;
+            }
         }
         loading = true;
         round++;
@@ -422,8 +564,12 @@ public final class Arena {
             p.closeInventory();
             if (gp.hider()) {
                 p.teleport(map.hiderSpawn().in(world));
-                Kits.hider(p);
-                Material m = gp.block != null && map.blocks().contains(gp.block) ? gp.block : randomBlock();
+                Kits.hider(p, true);
+                Material fav = null;
+                var data = plugin.data().get(p);
+                if (data != null && data.favoriteBlock != null && p.hasPermission("hideandseek.pass.block")) fav = Material.matchMaterial(data.favoriteBlock);
+                Material m = gp.block != null && map.blocks().contains(gp.block) ? gp.block
+                        : fav != null && map.blocks().contains(fav) ? fav : randomBlock();
                 gp.block = m;
                 disguises.apply(p, m);
                 gp.hideStart = now;
@@ -463,9 +609,10 @@ public final class Arena {
                 title(p, "<see><b>Los geht's!", "<mut>Finde alle Hider-Blöcke");
             } else if (gp.hider()) {
                 if (p.getOpenInventory().getTopInventory().getHolder() instanceof Gui) p.closeInventory();
+                Kits.hider(p, false);
                 title(p, "", "<see>Die Seeker sind los!");
             }
-            p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.4f);
+            plugin.pack().playTo(p, p.getLocation(), "game.start", Sound.ENTITY_ENDER_DRAGON_GROWL, 0.6f, 1.4f);
         }
     }
 
@@ -484,11 +631,24 @@ public final class Arena {
 
     public void chooseBlock(Player p, Material m) {
         GamePlayer gp = players.get(p.getUniqueId());
-        if (gp == null || !gp.hider() || !map.blocks().contains(m)) return;
-        if (state != ArenaState.HIDING) {
-            Msg.send(p, "<bad>Den Block kannst du nur in der Versteckphase wählen.");
+        if (gp == null || map == null || !map.blocks().contains(m)) return;
+        if (state.joinable()) {
+            // Block-Pass: Wunschblock vorab
+            if (!p.hasPermission("hideandseek.pass.block")) return;
+            gp.block = m;
+            plugin.data().edit(p.getUniqueId(), p.getName(), d -> d.favoriteBlock = m.name());
+            Msg.send(p, "<mut>Wunschblock: <hid>" + Msg.pretty(m) + " <dim>(wenn du Hider wirst)");
             return;
         }
+        if (!gp.hider()) return;
+        if (state == ArenaState.SEEKING) {
+            if (gp.swapUsed) {
+                Msg.send(p, "<bad>Blockwechsel schon benutzt.");
+                return;
+            }
+            gp.swapUsed = true;
+            p.getInventory().setItem(de.crafterteam.hideandseek.ability.Ability.BLOCKSWAP.slot, null);
+        } else if (state != ArenaState.HIDING) return;
         gp.block = m;
         disguises.apply(p, m);
         p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 1.2f);
@@ -543,10 +703,18 @@ public final class Arena {
     }
 
     private void hit(Player seeker, GamePlayer sgp, Disguise d) {
+        Location c = d.center();
+        if (d.decoy()) {
+            disguises.remove(d.owner());
+            if (c != null) c.getWorld().spawnParticle(Particle.POOF, c, 25, 0.3, 0.3, 0.3, 0.05);
+            seeker.playSound(seeker.getLocation(), Sound.ENTITY_CHICKEN_EGG, 1f, 0.6f);
+            Msg.bar(seeker, "<acc>Nur ein Köder!");
+            Player owner = d.decoyOwner() == null ? null : Bukkit.getPlayer(d.decoyOwner());
+            if (owner != null) Msg.bar(owner, "<ok>Dein Köder hat " + Msg.esc(seeker.getName()) + " reingelegt!");
+            return;
+        }
         GamePlayer hider = players.get(d.owner());
         if (hider == null || !hider.hider()) return;
-        long now = System.currentTimeMillis();
-        Location c = d.center();
         if (d.solid()) {
             // Solider Block: 1. Treffer enttarnt, 2. Treffer findet
             disguises.unsolid(d);
@@ -596,13 +764,12 @@ public final class Arena {
             sgp.finds++;
             plugin.stats().add(sgp.id, sgp.name, Stat.FINDS, 1);
             plugin.rewards().give(sgp.id, sgp.name, Rewards.Kind.FIND);
+            if (sgp.finds >= 5) plugin.progression().award(sgp.id, de.crafterteam.hideandseek.progression.Achievement.SNIFFER);
+            if (!sgp.startSeeker && sgp.finds >= 3) plugin.progression().award(sgp.id, de.crafterteam.hideandseek.progression.Achievement.EPIDEMIC);
         }
         Player hp = Bukkit.getPlayer(hider.id);
         if (at == null && hp != null) at = hp.getLocation();
-        if (at != null) {
-            at.getWorld().spawnParticle(Particle.FIREWORK, at, 40, 0.4, 0.6, 0.4, 0.05);
-            at.getWorld().playSound(at, Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 1.2f);
-        }
+        if (at != null) plugin.cosmetics().find(seeker == null ? null : seeker.getUniqueId(), at);
         if (infection) {
             hider.role = Role.SEEKER;
             if (hp != null) {
@@ -644,8 +811,7 @@ public final class Arena {
         }
         Location c = d.center();
         if (c == null) return;
-        Sound s = TAUNTS[ThreadLocalRandom.current().nextInt(TAUNTS.length)];
-        c.getWorld().playSound(c, s, 1.6f, 0.8f + ThreadLocalRandom.current().nextFloat() * 0.6f);
+        plugin.cosmetics().taunt(gp.id, c, TAUNTS);
         c.getWorld().spawnParticle(Particle.NOTE, c.clone().add(0, 0.8, 0), 6, 0.3, 0.2, 0.3, 1);
         gp.lastTaunt = now;
         if (forced) {
@@ -655,6 +821,7 @@ public final class Arena {
         int cd = cfg("taunt.cooldown", 20);
         gp.tauntReady = now + cd * 1000L;
         p.setCooldown(Material.FIREWORK_STAR, cd * 20);
+        gp.ready.put(de.crafterteam.hideandseek.ability.Ability.TAUNT, gp.tauntReady);
         if (state == ArenaState.SEEKING) {
             gp.taunts++;
             plugin.stats().add(gp.id, gp.name, Stat.TAUNTS, 1);
@@ -679,6 +846,128 @@ public final class Arena {
             if (p == null) continue;
             if (now - gp.lastTaunt >= interval) taunt(p, true);
         }
+    }
+
+    // ── Fähigkeiten ──────────────────────────────────────────────
+
+    public void ability(Player p, de.crafterteam.hideandseek.ability.Ability a) {
+        GamePlayer gp = players.get(p.getUniqueId());
+        if (gp == null || !state.running()) return;
+        if (a.role == Role.HIDER ? !gp.hider() : !gp.seeker()) return;
+        switch (a) {
+            case TAUNT -> {
+                taunt(p, false);
+                return;
+            }
+            case BLOCKSWAP -> {
+                if (state == ArenaState.HIDING || !gp.swapUsed) BlockMenu.open(this, p);
+                else Msg.send(p, "<bad>Blockwechsel schon benutzt.");
+                return;
+            }
+            default -> {
+            }
+        }
+        if (a.role == Role.SEEKER && state != ArenaState.SEEKING) {
+            Msg.bar(p, "<bad>Erst in der Suchphase");
+            return;
+        }
+        long now = System.currentTimeMillis();
+        Long ready = gp.ready.get(a);
+        if (ready != null && now < ready) {
+            Msg.bar(p, "<bad>" + Msg.pretty(a.name()) + " wieder in " + ((ready - now) / 1000 + 1) + " s");
+            return;
+        }
+        boolean ok = switch (a) {
+            case DECOY -> decoy(p);
+            case SPRINT -> {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 60, 1, false, false, true));
+                p.playSound(p.getLocation(), Sound.ENTITY_BREEZE_JUMP, 0.7f, 1.3f);
+                yield true;
+            }
+            case SONAR -> sonar(p);
+            case SCANNER -> scanner(p);
+            case FLARE -> flare(p);
+            default -> false;
+        };
+        if (!ok) return;
+        gp.ready.put(a, now + a.cooldown * 1000L);
+        p.setCooldown(a.icon, a.cooldown * 20);
+    }
+
+    private boolean decoy(Player p) {
+        Disguise d = disguises.get(p.getUniqueId());
+        Material m = d != null ? d.material() : randomBlock();
+        Block feet = p.getLocation().getBlock();
+        org.bukkit.block.BlockFace[] faces = {org.bukkit.block.BlockFace.NORTH, org.bukkit.block.BlockFace.EAST,
+                org.bukkit.block.BlockFace.SOUTH, org.bukkit.block.BlockFace.WEST};
+        BoundingBox border = map.border();
+        for (org.bukkit.block.BlockFace f : faces) {
+            Block b = feet.getRelative(f);
+            if (border != null && !border.contains(b.getLocation().add(0.5, 0.5, 0.5).toVector())) continue;
+            if (!b.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) continue;
+            if (b.getLocation().add(0.5, 0, 0.5).distanceSquared(p.getLocation()) < 0.5) continue;
+            if (disguises.addDecoy(p, m, b, 20_000L)) {
+                p.playSound(p.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.8f, 1.4f);
+                Msg.bar(p, "<ok>Köder steht für 20 s");
+                return true;
+            }
+        }
+        Msg.bar(p, "<bad>Kein Platz für einen Köder neben dir");
+        return false;
+    }
+
+    private boolean sonar(Player p) {
+        double best = Double.MAX_VALUE;
+        for (Disguise d : disguises.all()) {
+            if (d.decoy()) continue;
+            Location c = d.center();
+            if (c == null || !c.getWorld().equals(p.getWorld())) continue;
+            best = Math.min(best, c.distance(p.getLocation()));
+        }
+        if (best == Double.MAX_VALUE) {
+            Msg.bar(p, "<mut>Sonar: kein Hider in Reichweite");
+            return true;
+        }
+        int m = (int) Math.round(best);
+        Msg.bar(p, "<see>Sonar: <txt>nächster Hider ~" + m + " m");
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, (float) Math.max(0.5, 2.0 - best / 20));
+        return true;
+    }
+
+    private boolean scanner(Player p) {
+        int found = 0;
+        for (Disguise d : disguises.all()) {
+            if (d.decoy()) continue;
+            Location c = d.center();
+            if (c == null || !c.getWorld().equals(p.getWorld()) || c.distanceSquared(p.getLocation()) > 64) continue;
+            found++;
+            Location at = d.solid() ? d.solidBlock().getLocation() : c.clone().add(-0.5, -0.5, -0.5);
+            at.setYaw(0);
+            at.setPitch(0);
+            org.bukkit.entity.BlockDisplay glow = p.getWorld().spawn(at, org.bukkit.entity.BlockDisplay.class, e -> {
+                e.setBlock(d.material().createBlockData());
+                e.setGlowing(true);
+                e.setGlowColorOverride(org.bukkit.Color.ORANGE);
+                e.setPersistent(false);
+            });
+            for (Player o : p.getWorld().getPlayers()) if (!o.equals(p)) o.hideEntity(plugin, glow);
+            Bukkit.getScheduler().runTaskLater(plugin, glow::remove, 40L);
+        }
+        p.playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.6f, 1.6f);
+        Msg.bar(p, found == 0 ? "<mut>Scanner: nichts im Umkreis von 8 Blöcken" : "<see>Scanner: <txt>" + found + " Hider in der Nähe!");
+        return true;
+    }
+
+    private boolean flare(Player p) {
+        for (Disguise d : disguises.all()) {
+            if (d.decoy()) continue;
+            Location c = d.center();
+            if (c == null) continue;
+            c.getWorld().spawnParticle(Particle.FIREWORK, c.clone().add(0, 0.7, 0), 25, 0.3, 0.5, 0.3, 0.08);
+            c.getWorld().playSound(c, Sound.ENTITY_FIREWORK_ROCKET_TWINKLE, 0.8f, 1.2f);
+        }
+        broadcast("<see>" + Msg.esc(p.getName()) + " <mut>hat ein Feuerwerk gezündet – haltet Ausschau!");
+        return true;
     }
 
     // ── Bewegung (Grenze, Seeker-Käfig, Teleport-Platten) ────────
@@ -751,6 +1040,10 @@ public final class Arena {
         GamePlayer top = null;
         for (GamePlayer gp : players.values()) if (gp.finds > 0 && (top == null || gp.finds > top.finds)) top = gp;
         String sub = top != null ? "<mut>Beste Spürnase: <see>" + Msg.esc(top.name) + " <dim>(" + top.finds + ")" : "";
+        winners.clear();
+        danceStep = 0;
+        if (winner == Role.HIDER && WinCheck.hiders(players.values()) == 1)
+            for (GamePlayer gp : players.values()) if (gp.hider()) plugin.progression().award(gp.id, de.crafterteam.hideandseek.progression.Achievement.LAST_ONE);
         for (GamePlayer gp : players.values()) {
             boolean participated = gp.role == Role.HIDER || gp.role == Role.SEEKER || gp.found;
             if (winner != null && participated) {
@@ -763,7 +1056,10 @@ public final class Arena {
                 }
                 plugin.stats().add(gp.id, gp.name, d);
                 plugin.rewards().give(gp.id, gp.name, Rewards.Kind.PARTICIPATE);
-                if (won) plugin.rewards().give(gp.id, gp.name, winner == Role.HIDER ? Rewards.Kind.SURVIVE : Rewards.Kind.SEEKER_WIN);
+                if (won) {
+                    winners.add(gp.id);
+                    plugin.rewards().give(gp.id, gp.name, winner == Role.HIDER ? Rewards.Kind.SURVIVE : Rewards.Kind.SEEKER_WIN);
+                }
                 plugin.lobby().addStats(gp.id, gp.name, won ? 1 : 0, gp.finds, gp.found ? 1 : 0, 1);
             }
             Player p = Bukkit.getPlayer(gp.id);
@@ -771,7 +1067,8 @@ public final class Arena {
             Kits.reset(p, GameMode.ADVENTURE);
             p.setAllowFlight(true);
             title(p, title, sub);
-            p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1f);
+            if (winners.contains(gp.id)) plugin.pack().playTo(p, p.getLocation(), "game.win", Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.8f, 1f);
+            else p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 0.6f, 0.9f);
         }
         broadcast(title + (sub.isEmpty() ? "" : " <dim>· " + sub));
         updateBoards();
@@ -787,6 +1084,7 @@ public final class Arena {
             Board.remove(p);
         }
         players.clear();
+        winners.clear();
         disguises.clear();
         World old = world;
         world = null;
@@ -848,12 +1146,12 @@ public final class Arena {
         BossBar.Color color;
         switch (state) {
             case WAITING -> {
-                name = map == null ? "<bad>Keine Map spielbar" : "<mut>Warte auf Spieler <txt>" + players.size() + "/" + minPlayers();
+                name = !hasMap() ? "<bad>Keine Map spielbar" : "<mut>Warte auf Spieler <txt>" + players.size() + "/" + minPlayers();
                 progress = Math.min(1f, players.size() / (float) minPlayers());
                 color = BossBar.Color.BLUE;
             }
             case COUNTDOWN -> {
-                name = "<ok>Start in <txt>" + Math.max(0, timer) + " s <dim>· <mut>" + Msg.esc(map == null ? "?" : map.name());
+                name = "<ok>Start in <txt>" + Math.max(0, timer) + " s <dim>· <mut>" + (map == null ? "Map-Abstimmung" : Msg.esc(map.name()));
                 color = BossBar.Color.GREEN;
             }
             case HIDING -> {
@@ -884,7 +1182,7 @@ public final class Arena {
             GamePlayer gp = players.get(p.getUniqueId());
             List<String> l = new ArrayList<>();
             l.add("<dim>─────────────────");
-            l.add("<mut>Map <txt>" + (map == null ? "–" : Msg.esc(map.name())));
+            l.add("<mut>Map <txt>" + (map != null ? Msg.esc(map.name()) : candidates.size() > 1 ? "<acc>Abstimmung" : "–"));
             l.add("<mut>Arena <txt>#" + id);
             l.add("<mut>Status " + state.label() + (state == ArenaState.WAITING ? "" : " <txt>" + Msg.time(timer)));
             l.add(" ");
@@ -897,6 +1195,7 @@ public final class Arena {
                 if (gp != null && gp.finds > 0) l.add("<mut>Funde <txt>" + gp.finds);
             } else {
                 l.add("<mut>Spieler <txt>" + players.size() + "<dim>/" + maxPlayers());
+                l.add("<mut>Level <txt>" + plugin.progression().level(p.getUniqueId()));
                 if (gp != null && gp.voteInfection != null) l.add("<mut>Stimme <txt>" + (gp.voteInfection ? "Infektion" : "Klassisch"));
             }
             l.add("<dim>─────────────────");
