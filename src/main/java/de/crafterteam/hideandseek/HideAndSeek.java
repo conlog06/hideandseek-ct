@@ -1,0 +1,127 @@
+package de.crafterteam.hideandseek;
+
+import de.crafterteam.hideandseek.arena.ArenaManager;
+import de.crafterteam.hideandseek.arena.MapCopier;
+import de.crafterteam.hideandseek.bridge.BungeeBridge;
+import de.crafterteam.hideandseek.bridge.LobbyBridge;
+import de.crafterteam.hideandseek.bridge.NetworkDb;
+import de.crafterteam.hideandseek.bridge.Ranks;
+import de.crafterteam.hideandseek.command.HsCommand;
+import de.crafterteam.hideandseek.game.GameListener;
+import de.crafterteam.hideandseek.map.MapImporter;
+import de.crafterteam.hideandseek.map.MapRegistry;
+import de.crafterteam.hideandseek.map.SetupWizard;
+import de.crafterteam.hideandseek.stats.Rewards;
+import de.crafterteam.hideandseek.stats.StatsRepository;
+import de.crafterteam.hideandseek.util.Items;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+/**
+ * HideAndSeek – Block-Verstecken für das CrafterTeam-Netzwerk.
+ * Hider verwandeln sich in Blöcke der Map, Seeker müssen sie finden, bevor die Zeit abläuft.
+ */
+public final class HideAndSeek extends JavaPlugin {
+
+    private MapRegistry maps;
+    private MapImporter importer;
+    private SetupWizard setup;
+    private ArenaManager arenas;
+    private StatsRepository stats;
+    private Rewards rewards;
+    private LobbyBridge lobby;
+    private NetworkDb db;
+    private BungeeBridge bungee;
+    private Ranks ranks;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        Items.init(this);
+        MapCopier.cleanup(this);
+
+        lobby = new LobbyBridge(this);
+        db = new NetworkDb(this);
+        bungee = new BungeeBridge(this);
+        ranks = new Ranks(this);
+        stats = new StatsRepository(this);
+        rewards = new Rewards(this);
+        importer = new MapImporter(this);
+        maps = new MapRegistry(this);
+        setup = new SetupWizard(this);
+        arenas = new ArenaManager(this);
+
+        db.start();
+        stats.start();
+        bungee.start();
+        maps.load();
+        arenas.start();
+
+        getServer().getPluginManager().registerEvents(new GameListener(this), this);
+        getServer().getPluginManager().registerEvents(setup, this);
+        PluginCommand cmd = getCommand("hs");
+        if (cmd != null) {
+            HsCommand hs = new HsCommand(this);
+            cmd.setExecutor(hs);
+            cmd.setTabCompleter(hs);
+        }
+
+        // Nach dem Serverstart: LobbySystem ist geladen, Welten dürfen erstellt werden
+        Bukkit.getScheduler().runTask(this, () -> {
+            lobby.init();
+            maps.installBundled();
+            for (Player p : Bukkit.getOnlinePlayers()) arenas.onJoin(p);
+        });
+        getLogger().info("HideAndSeek " + getPluginMeta().getVersion() + " – " + arenas.all().size() + " Arenen, " + maps.all().size() + " Maps.");
+    }
+
+    @Override
+    public void onDisable() {
+        if (setup != null) setup.finishAll();
+        if (arenas != null) arenas.shutdown();
+        if (stats != null) stats.flush();
+        if (db != null) db.stop();
+    }
+
+    public MapRegistry maps() {
+        return maps;
+    }
+
+    public MapImporter importer() {
+        return importer;
+    }
+
+    public SetupWizard setup() {
+        return setup;
+    }
+
+    public ArenaManager arenas() {
+        return arenas;
+    }
+
+    public StatsRepository stats() {
+        return stats;
+    }
+
+    public Rewards rewards() {
+        return rewards;
+    }
+
+    public LobbyBridge lobby() {
+        return lobby;
+    }
+
+    public NetworkDb db() {
+        return db;
+    }
+
+    public BungeeBridge bungee() {
+        return bungee;
+    }
+
+    public Ranks ranks() {
+        return ranks;
+    }
+}

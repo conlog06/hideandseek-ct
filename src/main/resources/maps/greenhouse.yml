@@ -1,0 +1,4 @@
+# Mitgelieferte Map (Schematic) – Spawns, Grenze und Blockliste werden beim Import automatisch berechnet
+name: Gewächshaus
+source: greenhouse.schem
+time: 6000

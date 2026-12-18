@@ -1,0 +1,31 @@
+# Mitgelieferte Map (HAS remake) – Haus mit Geheimgängen. Sucher starten im Raum oben, die Glasscheibe öffnet sich zur Suchphase.
+name: HAS Haus
+source: worlds.zip:has-remake
+time: 18000
+hider-spawn: 0.5 4 -9.5 180 0
+seeker-spawn: -7.5 16 -4.5 90 0
+border:
+  min: -45 -17 -46
+  max: 38 34 34
+blocks: [BRICKS, SPRUCE_PLANKS, WHITE_CONCRETE, OAK_PLANKS, CHISELED_BOOKSHELF, IRON_BLOCK, BARREL, OAK_LEAVES, SMOOTH_STONE, WHITE_WOOL]
+# Wird beim Start der Suchphase entfernt (Tür des Sucher-Raums)
+open-on-seek: ['-11 17 -6']
+# Draufstellen = Teleport (wie im Original-Datapack)
+pads:
+  CAMPFIRE: -2.5 16 -5.5
+  YELLOW_WOOL: -6.5 10 -14.5
+  MANGROVE_PLANKS: -1.5 3 -16.5
+  POLISHED_TUFF_STAIRS: -27.5 -14 -24.5
+  TUFF_STAIRS: -0.5 3 -4.5
+  QUARTZ_BLOCK: 25.5 10 -23.5
+  SMOOTH_QUARTZ: 8.5 17 -4.5
+  BEEHIVE: -7.5 3 -5.5
+  DIAMOND_BLOCK: 13.5 11 -15.5
+# Knopf drücken = Teleport
+buttons:
+  '2 3 -6': -2.5 12 -17.5
+  '-8 3 -22': 7.5 11 -14.5
+  '-18 4 -15': 11.5 11 -19.5
+  '-3 13 -18': -11.5 4 -17.5
+  '12 17 -6': -6.5 10 -10.5
+  '26 11 -22': 25.5 10 -13.5

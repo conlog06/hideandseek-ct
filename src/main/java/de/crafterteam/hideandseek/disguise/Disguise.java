@@ -1,0 +1,64 @@
+package de.crafterteam.hideandseek.disguise;
+
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.entity.BlockDisplay;
+import org.bukkit.entity.Interaction;
+import org.bukkit.util.BoundingBox;
+
+import java.util.UUID;
+
+/** Verwandlung eines Hiders: BlockDisplay folgt ihm, Interaction ist die Trefferfläche, im Stillstand ein Fake-Block. */
+public final class Disguise {
+
+    final UUID owner;
+    Material material;
+    BlockDisplay display;
+    Interaction hitbox;
+    /** Eingerasteter Block (nur für die anderen sichtbar) oder null */
+    Block solid;
+    int stillTicks;
+    Location last;
+    long solidSince;
+    long immuneUntil;
+    long longestSolidMs;
+
+    Disguise(UUID owner, Material material) {
+        this.owner = owner;
+        this.material = material;
+    }
+
+    public UUID owner() {
+        return owner;
+    }
+
+    public Material material() {
+        return material;
+    }
+
+    public boolean solid() {
+        return solid != null;
+    }
+
+    public Block solidBlock() {
+        return solid;
+    }
+
+    public long longestSolidMs() {
+        return longestSolidMs;
+    }
+
+    /** Trefferfläche für den Raytrace der Seeker. */
+    BoundingBox box() {
+        if (solid != null) return BoundingBox.of(solid);
+        if (last == null) return null;
+        return new BoundingBox(last.getX() - 0.5, last.getY(), last.getZ() - 0.5, last.getX() + 0.5, last.getY() + 1, last.getZ() + 0.5);
+    }
+
+    /** Position für Taunts/Effekte (Mitte des Blocks). */
+    public Location center() {
+        if (solid != null) return solid.getLocation().add(0.5, 0.5, 0.5);
+        return last == null ? null : last.clone().add(0, 0.5, 0);
+    }
+}

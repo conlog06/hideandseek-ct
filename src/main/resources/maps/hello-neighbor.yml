@@ -1,0 +1,10 @@
+# Mitgelieferte Map (Hello Neighbor PRE-1) – Haus des Nachbarn mit Garten
+name: Hello Neighbor
+source: worlds.zip:hello-neighbor
+time: 6000
+hider-spawn: -4.5 90 8.5 0 0
+seeker-spawn: -40.5 90 2.5 -90 0
+border:
+  min: -60 86 -10
+  max: 36 140 96
+blocks: [CYAN_WOOL, OAK_PLANKS, SPRUCE_PLANKS, MOSS_BLOCK, BEEHIVE, BRICKS, ANVIL, LOOM, GRASS_BLOCK, BIRCH_LEAVES]

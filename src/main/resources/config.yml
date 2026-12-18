@@ -1,0 +1,87 @@
+# ─────────────────────────────────────────────────────────────
+#  HideAndSeek – CrafterTeam (Paper 26.3)
+# ─────────────────────────────────────────────────────────────
+
+# Runden parallel auf diesem Server (wie MissileWars). Spieler landen automatisch in der vollsten wartenden Arena.
+arenas: 2
+min-players: 4
+max-players: 24
+# Etwa jeder n-te Spieler startet als Seeker (mindestens 1)
+seeker-ratio: 6
+
+# Sekunden
+countdown: 30
+countdown-full: 10
+hide-time: 30
+seek-time: 300
+end-time: 10
+# Hider rastet nach so vielen Sekunden Stillstand als echter Block ein
+solid-after: 4
+
+# Gefundene Hider werden Seeker. Mit mode-vote stimmen die Spieler im Wartebereich ab (Infektion / Klassisch).
+infection: true
+mode-vote: true
+
+taunt:
+  cooldown: 20
+  # In den letzten N Sekunden muss jeder Hider alle interval Sekunden tauntten, sonst passiert es automatisch
+  forced-last-seconds: 60
+  forced-interval: 15
+
+seeker:
+  # Reichweite für Treffer auf Hider-Blöcke
+  reach: 3.5
+  # Schlag auf einen echten Block kostet 1 Herz, bei 0 Herzen Betäubung
+  miss-penalty: true
+  stun-seconds: 5
+
+# Disconnect während der Runde: so lange wird der Platz gehalten, danach zählt der Spieler als gefunden
+rejoin-seconds: 30
+
+# Eigener Spielmodus-Server: Spieler landen beim Betreten direkt in einer Arena
+server-mode: true
+# Nach der Runde: choose (Items „Nochmal“ / „Lobby“), requeue (direkt nächste Runde), lobby (zurück auf den Lobby-Server)
+after-game: choose
+# Wartebereich (per /hs setlobby), leer = Spawn der Hauptwelt
+waiting-lobby: ''
+
+# Belohnungen (Coins über die CoinAPI des LobbySystems, XP = Lobby-XP)
+rewards:
+  survive: {coins: 50, xp: 30}
+  find: {coins: 15, xp: 10}
+  taunt: {coins: 5, xp: 2}
+  seeker-win: {coins: 30, xp: 20}
+  participate: {coins: 5, xp: 5}
+
+# Mitgelieferte Maps (Hello Neighbor, HAS Haus, Sägewerk, Gewächshaus) beim ersten Start automatisch importieren
+bundled-maps: true
+
+# Netzwerk ─────────────────────────────────────────────────────
+lobbysystem:
+  # LobbySystem (Modus game) auf diesem Server: Status, Stats, Lobby-XP und Coins über die GameAPI/CoinAPI
+  enabled: true
+  game-id: hideandseek
+
+# Gleiche MySQL-Datenbank wie LobbySystem/BungeeSystem:
+# Statistik-Tabelle hs_stats, Lobby-Auswahl (ls_game_lobbies), Party-Join (ls_party_members), gemeinsame Coins (ls_players)
+# Aus = Statistiken lokal in plugins/HideAndSeek/stats.yml
+mysql:
+  enabled: false
+  host: localhost
+  port: 3306
+  database: lobby
+  user: root
+  password: ''
+  properties: 'useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8'
+
+network:
+  # Name dieses Servers im BungeeCord (wird vom BungeeSystem automatisch übernommen)
+  server-name: HideAndSeek-1
+  # „Zur Lobby“ / Rundenende → dieser Server (BungeeCord/Velocity). Leer = nur Wartebereich
+  lobby-server: Lobby
+
+# Optionales Ressourcenpaket für alle Spieler auf diesem Server
+resource-pack:
+  url: ''
+  sha1: ''
+  required: false

@@ -1,0 +1,4 @@
+# Mitgelieferte Map (Schematic) – Spawns, Grenze und Blockliste werden beim Import automatisch berechnet
+name: Sägewerk
+source: big-sawmill.schem
+time: 6000
