@@ -26,7 +26,7 @@ public final class GameMap {
     private String source = "";
     private boolean enabled = true;
     private long time = 6000;
-    private Loc.Point hiderSpawn, seekerSpawn;
+    private Loc.Point hiderSpawn, seekerSpawn, seekerRelease;
     private int[] borderMin, borderMax;
     private final List<Material> blocks = new ArrayList<>();
     private final List<int[]> openOnSeek = new ArrayList<>();
@@ -52,6 +52,7 @@ public final class GameMap {
         m.time = y.getLong("time", 6000);
         m.hiderSpawn = Loc.parse(y.getString("hider-spawn"));
         m.seekerSpawn = Loc.parse(y.getString("seeker-spawn"));
+        m.seekerRelease = Loc.parse(y.getString("seeker-release"));
         m.borderMin = Loc.block(y.getString("border.min"));
         m.borderMax = Loc.block(y.getString("border.max"));
         for (String s : y.getStringList("blocks")) {
@@ -85,6 +86,7 @@ public final class GameMap {
         y.set("time", time);
         y.set("hider-spawn", hiderSpawn == null ? null : hiderSpawn.toString());
         y.set("seeker-spawn", seekerSpawn == null ? null : seekerSpawn.toString());
+        y.set("seeker-release", seekerRelease == null ? null : seekerRelease.toString());
         y.set("border.min", borderMin == null ? null : Loc.block(borderMin[0], borderMin[1], borderMin[2]));
         y.set("border.max", borderMax == null ? null : Loc.block(borderMax[0], borderMax[1], borderMax[2]));
         y.set("blocks", blocks.stream().map(Enum::name).toList());
@@ -169,6 +171,15 @@ public final class GameMap {
 
     public void seekerSpawn(Loc.Point p) {
         this.seekerSpawn = p;
+    }
+
+    /** Optional: hierhin werden die Seeker zur Suchphase teleportiert (geschlossener Sucher-Raum). null = bleiben im Käfig */
+    public Loc.Point seekerRelease() {
+        return seekerRelease;
+    }
+
+    public void seekerRelease(Loc.Point p) {
+        this.seekerRelease = p;
     }
 
     public void borderMin(int[] b) {

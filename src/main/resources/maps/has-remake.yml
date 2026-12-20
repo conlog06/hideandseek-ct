@@ -8,8 +8,8 @@ border:
   min: -45 -17 -46
   max: 38 34 34
 blocks: [BRICKS, SPRUCE_PLANKS, WHITE_CONCRETE, OAK_PLANKS, CHISELED_BOOKSHELF, IRON_BLOCK, BARREL, OAK_LEAVES, SMOOTH_STONE, WHITE_WOOL]
-# Wird beim Start der Suchphase entfernt (Tür des Sucher-Raums)
-open-on-seek: ['-11 17 -6']
+# Sucher-Raum ist geschlossen: zur Suchphase werden die Seeker ins Haus teleportiert (wie im Original-Datapack)
+seeker-release: 0.5 4 -9.5 180 0
 # Draufstellen = Teleport (wie im Original-Datapack)
 pads:
   CAMPFIRE: -2.5 16 -5.5

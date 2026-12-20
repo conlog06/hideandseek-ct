@@ -51,7 +51,10 @@ public final class MapRegistry {
         List<String> done = new ArrayList<>(marker.getStringList("bundled-installed"));
         boolean changed = false;
         for (String id : BUNDLED) {
-            if (done.contains(id)) continue;
+            if (done.contains(id)) {
+                patchBundled(id);
+                continue;
+            }
             File f = new File(dir, id + ".yml");
             if (!f.exists()) plugin.saveResource("maps/" + id + ".yml", false);
             GameMap m = GameMap.load(id, f);
@@ -67,6 +70,35 @@ public final class MapRegistry {
             } catch (IOException e) {
                 plugin.getLogger().warning("data.yml: " + e.getMessage());
             }
+        }
+    }
+
+    /** Neue Felder aus der mitgelieferten Map-Datei in bestehende Installationen übernehmen (z. B. seeker-release). */
+    private void patchBundled(String id) {
+        File f = new File(dir, id + ".yml");
+        if (!f.exists()) return;
+        try (var in = plugin.getResource("maps/" + id + ".yml")) {
+            if (in == null) return;
+            YamlConfiguration def = YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+            YamlConfiguration cur = YamlConfiguration.loadConfiguration(f);
+            boolean changed = false;
+            for (String k : def.getKeys(false)) {
+                if (cur.contains(k)) continue;
+                cur.set(k, def.get(k));
+                changed = true;
+            }
+            // HAS Haus: alte Tür-Öffnung war falsch (Sucher-Raum ist geschlossen, Seeker werden teleportiert)
+            if (id.equals("has-remake") && cur.getStringList("open-on-seek").contains("-11 17 -6")) {
+                cur.set("open-on-seek", null);
+                changed = true;
+            }
+            if (changed) {
+                cur.save(f);
+                maps.put(id, GameMap.load(id, f));
+                plugin.getLogger().info("Map " + id + " aktualisiert (neue Standardwerte).");
+            }
+        } catch (IOException e) {
+            plugin.getLogger().warning("Map " + id + ": " + e.getMessage());
         }
     }
 

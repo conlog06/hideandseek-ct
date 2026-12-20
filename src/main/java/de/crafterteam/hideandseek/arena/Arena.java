@@ -605,6 +605,7 @@ public final class Arena {
             Player p = Bukkit.getPlayer(gp.id);
             if (p == null || gp.offline) continue;
             if (gp.seeker()) {
+                if (map.seekerRelease() != null) p.teleport(map.seekerRelease().in(world));
                 Kits.seeker(p, true);
                 title(p, "<see><b>Los geht's!", "<mut>Finde alle Hider-Blöcke");
             } else if (gp.hider()) {

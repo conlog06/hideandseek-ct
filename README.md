@@ -98,7 +98,8 @@ hider-spawn: 0.5 4 -9.5 180 0
 seeker-spawn: -7.5 16 -4.5 90 0
 border: {min: -45 -17 -46, max: 38 34 34}
 blocks: [BRICKS, BARREL, CHISELED_BOOKSHELF]
-open-on-seek: ['-11 17 -6']          # wird zur Suchphase entfernt (Tür des Sucher-Raums)
+seeker-release: 0.5 4 -9.5 180 0     # optional: Seeker zur Suchphase hierhin (geschlossener Sucher-Raum)
+open-on-seek: ['-11 17 -6']          # optional: Blöcke, die zur Suchphase entfernt werden
 pads: {CAMPFIRE: -2.5 16 -5.5}       # draufstellen = Teleport
 buttons: {'2 3 -6': -2.5 12 -17.5}   # Knopf drücken = Teleport
 ```

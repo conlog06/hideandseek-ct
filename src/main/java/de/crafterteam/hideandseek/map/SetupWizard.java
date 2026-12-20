@@ -93,6 +93,9 @@ public final class SetupWizard implements Listener {
         inv.setItem(3, Items.make(Material.STICK, "setup:block", "<pri><b>Blockliste", "<mut>Rechtsklick auf Block: hinzufügen/entfernen",
                 "<dim>Nur Blöcke, die mehrfach auf der Map vorkommen"));
         inv.setItem(4, Items.make(Material.NETHER_STAR, "setup:suggest", "<pri><b>Blockliste vorschlagen", "<mut>Zählt alle Blöcke in der Grenze"));
+        inv.setItem(5, Items.make(Material.ENDER_PEARL, "setup:release", "<see><b>Seeker-Start (optional)",
+                "<mut>Rechtsklick: hier setzen · Schleichen + Rechtsklick: entfernen",
+                "<dim>Nur nötig, wenn der Käfig ein geschlossener Raum ist"));
         inv.setItem(6, Items.make(Material.BOOK, "setup:info", "<acc><b>Status", "<mut>Was fehlt noch?"));
         inv.setItem(8, Items.make(Material.EMERALD, "setup:done", "<ok><b>Speichern & beenden"));
     }
@@ -119,6 +122,11 @@ public final class SetupWizard implements Listener {
                 if (!right) return;
                 m.seekerSpawn(Loc.of(p.getLocation()));
                 done(p, "Seeker-Käfig gesetzt");
+            }
+            case "setup:release" -> {
+                if (!right) return;
+                m.seekerRelease(p.isSneaking() ? null : Loc.of(p.getLocation()));
+                done(p, p.isSneaking() ? "Seeker-Start entfernt (Seeker laufen aus dem Käfig)" : "Seeker-Start gesetzt");
             }
             case "setup:border" -> {
                 if (b == null) return;
