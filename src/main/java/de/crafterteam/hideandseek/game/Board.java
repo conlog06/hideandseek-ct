@@ -9,7 +9,6 @@ import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
-import org.bukkit.scoreboard.Team;
 
 import java.util.Collection;
 import java.util.HashMap;
@@ -33,8 +32,6 @@ public final class Board {
             Objective o = sb.registerNewObjective("hs", Criteria.DUMMY, Msg.mm(Msg.LOGO));
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
             o.numberFormat(NumberFormat.blank());
-            Team t = sb.registerNewTeam("hs_all");
-            t.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             boards.put(p.getUniqueId(), sb);
         }
         if (p.getScoreboard() != sb) p.setScoreboard(sb);
@@ -53,12 +50,6 @@ public final class Board {
                 s.setScore(n - i);
                 s.customName(Msg.mm(lines.get(i)));
             } else if (sb.getEntries().contains(key)) sb.resetScores(key);
-        }
-        Team t = sb.getTeam("hs_all");
-        if (t != null) {
-            t.setOption(Team.Option.NAME_TAG_VISIBILITY, hideNametags ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
-            for (String e : teamEntries) if (!t.hasEntry(e)) t.addEntry(e);
-            for (String e : t.getEntries()) if (!teamEntries.contains(e)) t.removeEntry(e);
         }
     }
 

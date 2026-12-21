@@ -6,7 +6,8 @@ import de.crafterteam.hideandseek.bridge.BungeeBridge;
 import de.crafterteam.hideandseek.bridge.Coins;
 import de.crafterteam.hideandseek.bridge.LobbyBridge;
 import de.crafterteam.hideandseek.bridge.NetworkDb;
-import de.crafterteam.hideandseek.bridge.Ranks;
+import de.crafterteam.hideandseek.rank.Ranks;
+import de.crafterteam.hideandseek.rank.TabList;
 import de.crafterteam.hideandseek.command.HsCommand;
 import de.crafterteam.hideandseek.cosmetic.Cosmetics;
 import de.crafterteam.hideandseek.game.GameListener;
@@ -48,6 +49,7 @@ public final class HideAndSeek extends JavaPlugin {
     private Coins coins;
     private ResourcePack pack;
     private Updater updater;
+    private TabList tab;
 
     @Override
     public void onEnable() {
@@ -72,6 +74,7 @@ public final class HideAndSeek extends JavaPlugin {
         coins = new Coins(this);
         pack = new ResourcePack(this);
         updater = new Updater(this, getFile());
+        tab = new TabList(this);
 
         db.start();
         stats.start();
@@ -85,6 +88,7 @@ public final class HideAndSeek extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new GameListener(this), this);
         getServer().getPluginManager().registerEvents(setup, this);
         getServer().getPluginManager().registerEvents(pack, this);
+        getServer().getPluginManager().registerEvents(tab, this);
         PluginCommand cmd = getCommand("hs");
         if (cmd != null) {
             HsCommand hs = new HsCommand(this);
@@ -95,6 +99,8 @@ public final class HideAndSeek extends JavaPlugin {
         // Nach dem Serverstart: LobbySystem ist geladen, Welten dürfen erstellt werden
         Bukkit.getScheduler().runTask(this, () -> {
             lobby.init();
+            ranks.start();
+            tab.start();
             maps.installBundled();
             if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) de.crafterteam.hideandseek.bridge.Placeholders.hook(this);
             for (Player p : Bukkit.getOnlinePlayers()) {
@@ -174,6 +180,10 @@ public final class HideAndSeek extends JavaPlugin {
 
     public ResourcePack pack() {
         return pack;
+    }
+
+    public TabList tab() {
+        return tab;
     }
 
     public Updater updater() {

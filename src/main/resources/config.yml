@@ -82,6 +82,24 @@ network:
   # „Zur Lobby“ / Rundenende → dieser Server (BungeeCord/Velocity). Leer = nur Wartebereich
   lobby-server: Lobby
 
+# Ränge (gleicher Look wie im Netzwerk) ───────────────────────
+ranks:
+  # auto = LuckPerms (Prefix, Gewichtung, Meta „name-color“), Fallback ranks.json des LobbySystems
+  # lobbysystem = immer plugins/LobbySystem/ranks.json bzw. dessen Standard-Ränge (Rechte lobbysystem.rank.*)
+  source: auto
+  clantag-format: ' <dark_gray>[<yellow>{tag}<dark_gray>]'
+
+# Tab-Liste: Rang-Prefix, Rangfarbe, Clantag, Level, Sortierung nach Rang (in der Runde: Seeker → Hider → Zuschauer)
+# Platzhalter: {online} {max} {server} {rank} {level} {xp} {wins} {ping} – in Arenen zusätzlich {arena} {map} {state} {players} {max_arena} {hiders} {seekers} {role}
+tablist:
+  enabled: true
+  show-level: true
+  hide-nametags-ingame: true
+  header: '\n<logo>\n<dark_gray>CrafterTeam-Netzwerk\n'
+  footer-lobby: '\n<gray>Online <white>{online}<dark_gray> · <gray>Rang {rank}<dark_gray> · <gray>Level <aqua>{level}\n<dark_gray>/hs join · /hs shop · /hs profil\n'
+  footer-waiting: '\n<gray>Arena <white>#{arena}<dark_gray> · <gray>Map <white>{map}<dark_gray> · <gray>Spieler <white>{players}/{max_arena}\n<gray>Rang {rank}<dark_gray> · <gray>Level <aqua>{level}<dark_gray> · <gray>Ping <white>{ping} ms\n'
+  footer-ingame: '\n<gray>Arena <white>#{arena}<dark_gray> · <gray>Map <white>{map}<dark_gray> · {state}\n<#34D399>Hider {hiders}<dark_gray> · <#F97316>Seeker {seekers}<dark_gray> · <gray>Du: {role}\n'
+
 # Eigenes HideAndSeek-Resourcepack (Icons, Waffenskins, Taunt-Sounds). Steckt im Plugin.
 # Ausgeliefert über einen eingebauten Webserver: public-address = IP/Domain des Servers, Port freigeben.
 # Oder eigene URL eintragen (dann sha1 dazu). Ohne Pack: Vanilla-Items und -Sounds.

@@ -78,7 +78,9 @@ public final class GameListener implements Listener {
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
         e.joinMessage(null);
-        plugin.ranks().applyTab(p);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (p.isOnline()) plugin.tab().update(p);
+        }, 20L);
         plugin.db().onJoin(p);
         plugin.data().load(p);
         plugin.pack().send(p);
@@ -313,10 +315,10 @@ public final class GameListener implements Listener {
         Player source = e.getPlayer();
         Arena arena = plugin.arenas().arena(source);
         e.viewers().removeIf(v -> v instanceof Player viewer && plugin.arenas().arena(viewer) != arena);
-        Component prefix = plugin.ranks().prefix(source);
+        Component prefix = plugin.ranks().prefix(source), coloredName = plugin.ranks().name(source), suffix = plugin.ranks().suffix(source);
         GamePlayer gp = arena == null ? null : arena.gp(source.getUniqueId());
         String role = gp == null || gp.role == Role.NONE ? "" : gp.role.label() + " <dim>| ";
-        e.renderer((src, name, message, viewer) -> Msg.mm(role).append(prefix).append(Component.text(src.getName()))
+        e.renderer((src, name, message, viewer) -> Msg.mm(role).append(prefix).append(coloredName).append(suffix)
                 .append(Msg.mm("<dim> » <txt>")).append(message));
     }
 }

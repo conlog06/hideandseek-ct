@@ -49,6 +49,13 @@ Kurze Runden (4–24 Spieler, 30 s Verstecken + 5 Min. Suche), mehrere Arenen pr
 - **Lobby-Kisten / Season-Pass:** Spielmodus-Belohnung im LobbySystem mit `game: hideandseek` und Befehl `hs cosmetic give {player} <id>` (Liste: `/hs cosmetic list`)
 - **Rang-Pässe** (Rechte): `hideandseek.pass.block` (Wunschblock vorab), `hideandseek.pass.role` (Seeker/Hider bevorzugen), `hideandseek.vipstart` (Countdown auf 10 s)
 
+## Ränge & Tab-Liste (1.6)
+- **Ränge** wie im ganzen Netzwerk: LuckPerms (Prefix, Suffix, Gewichtung, Meta `name-color`), sonst die `ranks.json` des LobbySystems bzw. dessen Standard-Ränge (Owner … Spieler, Rechte `lobbysystem.rank.*`). Einstellbar mit `ranks.source`.
+- **Tab-Liste:** Rang-Prefix + Name in Rangfarbe + Clantag (BungeeSystem) + Level, sortiert nach Rang. In der Runde: Seeker ● → Hider ● → Zuschauer 👁.
+- **Header/Footer** je Situation (Lobby, Wartebereich, Runde) mit Platzhaltern wie `{map}`, `{hiders}`, `{rank}`, `{level}`, `{ping}` – in `tablist.*` anpassbar.
+- **Nametags** mit Rang-Prefix über dem Kopf, während der Runde ausgeblendet. **Chat** mit Rang-Prefix, Rangfarbe und Clantag (nur die eigene Arena).
+- PlaceholderAPI: zusätzlich `%hs_rank%`.
+
 ## Resourcepack
 Eigenes Pack im Plugin (Icons für alle Fähigkeiten & Menüs, Waffenskins, 5 Taunt-Sounds, Spiel-Sounds), gebaut mit `tools/build_pack.py`.
 Ausgeliefert über einen eingebauten Webserver: `resource-pack.host.public-address` (IP/Domain) setzen und Port **8167** freigeben – oder eine eigene URL eintragen.

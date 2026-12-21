@@ -71,6 +71,9 @@ public final class Placeholders extends PlaceholderExpansion {
                 GamePlayer gp = arena == null || online == null ? null : arena.gp(online.getUniqueId());
                 return gp == null ? "-" : plain(gp.role.label());
             }
+            case "rank" -> {
+                return online == null ? "-" : plugin.ranks().rank(online).name();
+            }
             case "players" -> {
                 int n = 0;
                 for (Arena a : plugin.arenas().all()) n += a.playerCount();
