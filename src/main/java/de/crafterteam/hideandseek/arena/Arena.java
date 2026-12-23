@@ -1073,6 +1073,16 @@ public final class Arena {
         }
         broadcast(title + (sub.isEmpty() ? "" : " <dim>· " + sub));
         updateBoards();
+        // Turnier-System: Sieger Platz 1, Verlierer Platz 2, Funde als Kills, überlebte Hider als Ziel
+        if (winner != null && de.crafterteam.hideandseek.bridge.TurnierHook.active()) {
+            de.crafterteam.hideandseek.bridge.TurnierHook.Result report = de.crafterteam.hideandseek.bridge.TurnierHook.result("hideandseek");
+            for (GamePlayer gp : players.values()) {
+                if (gp.role != Role.HIDER && gp.role != Role.SEEKER && !gp.found) continue;
+                boolean won = winner == Role.HIDER ? gp.hider() : gp.seeker();
+                report.add(gp.id, gp.name, won ? 1 : 2, gp.finds, gp.hider() ? 1 : 0);
+            }
+            report.send();
+        }
     }
 
     /** Zurück in den Wartebereich, Map-Kopie löschen, neue Runde vorbereiten. */
