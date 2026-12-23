@@ -103,8 +103,11 @@ public final class HideAndSeek extends JavaPlugin {
             tab.start();
             maps.installBundled();
             if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) de.crafterteam.hideandseek.bridge.Placeholders.hook(this);
+            boolean shared = de.crafterteam.hideandseek.bridge.TurnierHook.shared();
+            if (shared) getLogger().info("Gemeinsamer Server mit dem Turnier-Plugin erkannt – HideAndSeek übernimmt nur Spieler in seinen Arenen.");
             for (Player p : Bukkit.getOnlinePlayers()) {
                 data.load(p);
+                if (shared) continue;
                 pack.send(p);
                 arenas.onJoin(p);
             }
