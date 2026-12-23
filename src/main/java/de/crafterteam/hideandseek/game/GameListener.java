@@ -57,13 +57,21 @@ public final class GameListener implements Listener {
         this.plugin = plugin;
     }
 
+    /**
+     * Gemeinsamer Server mit dem Turnier-Plugin: Spieler, die nicht in einer HideAndSeek-Arena sind,
+     * gehören anderen Spielmodi – dort greift HideAndSeek nicht ein.
+     */
+    private boolean foreign(Player p) {
+        return de.crafterteam.hideandseek.bridge.TurnierHook.shared() && !plugin.setup().active(p) && plugin.arenas().arena(p) == null && !arenaWorld(p.getWorld());
+    }
+
     private boolean setup(Player p) {
         return plugin.setup().active(p);
     }
 
     /** Darf hier gebaut werden? Nur Admins im Kreativmodus außerhalb von Arenen und Arena-Welten. */
     private boolean mayBuild(Player p) {
-        if (setup(p)) return true;
+        if (setup(p) || foreign(p)) return true;
         if (plugin.arenas().arena(p) != null) return false;
         return p.getGameMode() == GameMode.CREATIVE && p.hasPermission("hideandseek.admin") && !arenaWorld(p.getWorld());
     }
@@ -77,13 +85,14 @@ public final class GameListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        e.joinMessage(null);
+        boolean shared = de.crafterteam.hideandseek.bridge.TurnierHook.shared();
+        if (!shared) e.joinMessage(null);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) plugin.tab().update(p);
         }, 20L);
         plugin.db().onJoin(p);
         plugin.data().load(p);
-        plugin.pack().send(p);
+        if (!shared) plugin.pack().send(p);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (p.isOnline()) plugin.arenas().onJoin(p);
         }, 2L);
@@ -92,7 +101,7 @@ public final class GameListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         Player p = e.getPlayer();
-        e.quitMessage(null);
+        if (!de.crafterteam.hideandseek.bridge.TurnierHook.shared()) e.quitMessage(null);
         plugin.arenas().onQuit(p);
         plugin.db().onQuit(p);
         plugin.data().unload(p);
@@ -105,7 +114,7 @@ public final class GameListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onInteract(PlayerInteractEvent e) {
         Player p = e.getPlayer();
-        if (setup(p)) return;
+        if (setup(p) || foreign(p)) return;
         Action a = e.getAction();
         Block b = e.getClickedBlock();
         if (a == Action.PHYSICAL) {
@@ -179,7 +188,7 @@ public final class GameListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onAttack(PrePlayerAttackEntityEvent e) {
         Player p = e.getPlayer();
-        if (setup(p)) return;
+        if (setup(p) || foreign(p)) return;
         Arena arena = plugin.arenas().arena(p);
         Entity target = e.getAttacked();
         if (arena == null) {
@@ -218,6 +227,7 @@ public final class GameListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onHanging(HangingBreakByEntityEvent e) {
+        if (de.crafterteam.hideandseek.bridge.TurnierHook.shared() && !arenaWorld(e.getEntity().getWorld()) && !(e.getRemover() instanceof Player)) return;
         if (!(e.getRemover() instanceof Player p) || !mayBuild(p)) e.setCancelled(true);
     }
 
@@ -236,6 +246,7 @@ public final class GameListener implements Listener {
     @EventHandler(priority = EventPriority.LOW)
     public void onDamage(EntityDamageEvent e) {
         Entity en = e.getEntity();
+        if (!(en instanceof Player) && de.crafterteam.hideandseek.bridge.TurnierHook.shared() && !arenaWorld(en.getWorld())) return;
         if (en instanceof Interaction || en instanceof BlockDisplay) {
             e.setCancelled(true);
             return;
@@ -253,7 +264,7 @@ public final class GameListener implements Listener {
 
     @EventHandler(ignoreCancelled = true)
     public void onFood(FoodLevelChangeEvent e) {
-        if (e.getEntity() instanceof Player p && !setup(p)) e.setCancelled(true);
+        if (e.getEntity() instanceof Player p && !setup(p) && !foreign(p)) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -301,7 +312,7 @@ public final class GameListener implements Listener {
         Player p = e.getPlayer();
         Arena a = plugin.arenas().arena(p);
         if (a == null) {
-            if (!setup(p) && to.getY() < to.getWorld().getMinHeight() - 5) e.setTo(plugin.arenas().waitingLobby());
+            if (!setup(p) && !foreign(p) && to.getY() < to.getWorld().getMinHeight() - 5) e.setTo(plugin.arenas().waitingLobby());
             return;
         }
         Location fixed = a.move(p, from, to);
@@ -315,6 +326,7 @@ public final class GameListener implements Listener {
         Player source = e.getPlayer();
         Arena arena = plugin.arenas().arena(source);
         e.viewers().removeIf(v -> v instanceof Player viewer && plugin.arenas().arena(viewer) != arena);
+        if (arena == null && de.crafterteam.hideandseek.bridge.TurnierHook.shared()) return;   // Chat außerhalb der Arenen gehört dem Server
         Component prefix = plugin.ranks().prefix(source), coloredName = plugin.ranks().name(source), suffix = plugin.ranks().suffix(source);
         GamePlayer gp = arena == null ? null : arena.gp(source.getUniqueId());
         String role = gp == null || gp.role == Role.NONE ? "" : gp.role.label() + " <dim>| ";

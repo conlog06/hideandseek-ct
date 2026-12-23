@@ -1099,11 +1099,7 @@ public final class Arena {
         disguises.clear();
         World old = world;
         world = null;
-        Location lobby = plugin.arenas().waitingLobby();
-        for (Player p : list) {
-            p.teleport(lobby);
-            Kits.afterGame(p);
-        }
+        for (Player p : list) plugin.arenas().home(p);
         MapCopier.discard(plugin, old);
         lastMap = map;
         map = null;
@@ -1112,6 +1108,7 @@ public final class Arena {
         pickMap();
         Visibility.refresh(plugin);
         for (Player p : list) {
+            if (de.crafterteam.hideandseek.bridge.TurnierHook.shared()) continue;   // gemeinsamer Server: alle sind schon zurück in der Turnier-Lobby
             switch (after) {
                 case "requeue" -> Bukkit.getScheduler().runTaskLater(plugin, () -> {
                     if (p.isOnline() && plugin.arenas().arena(p) == null) plugin.arenas().quickJoin(p, null);

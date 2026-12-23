@@ -52,7 +52,7 @@ public final class TabList implements Listener {
     }
 
     private boolean enabled() {
-        return plugin.getConfig().getBoolean("tablist.enabled", true);
+        return plugin.getConfig().getBoolean("tablist.enabled", true) && !de.crafterteam.hideandseek.bridge.TurnierHook.shared();
     }
 
     public void updateAll() {

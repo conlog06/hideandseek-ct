@@ -123,10 +123,15 @@ public final class ArenaManager {
             if (a.spectate(p)) return true;
             a = best(p, null);
         }
-        if (a != null && a.join(p)) return true;
+        if (a != null && a.join(p)) {
+            if (de.crafterteam.hideandseek.bridge.TurnierHook.shared() && !plugin.pack().loaded(p)) plugin.pack().send(p);
+            return true;
+        }
         queue.add(p.getUniqueId());
-        p.teleport(waitingLobby());
-        Kits.afterGame(p);
+        if (!de.crafterteam.hideandseek.bridge.TurnierHook.shared()) {
+            p.teleport(waitingLobby());
+            Kits.afterGame(p);
+        }
         Msg.send(p, "<acc>Alle Arenen spielen gerade. <mut>Du kommst automatisch in die nächste Runde.");
         return false;
     }
@@ -150,9 +155,21 @@ public final class ArenaManager {
         Arena a = arena(p);
         if (a != null) a.leave(p);
         queue.remove(p.getUniqueId());
+        home(p);
+        Visibility.refresh(plugin);
+    }
+
+    /**
+     * Raus aus dem Spiel: Wartebereich mit den Items „Nochmal“/„Lobby“ –
+     * auf dem gemeinsamen Server stattdessen leer zurück in die Turnier-Lobby.
+     */
+    public void home(Player p) {
+        if (de.crafterteam.hideandseek.bridge.TurnierHook.shared()) {
+            Kits.reset(p, Bukkit.getDefaultGameMode());
+            if (de.crafterteam.hideandseek.bridge.TurnierHook.toLobby(p)) return;
+        }
         p.teleport(waitingLobby());
         Kits.afterGame(p);
-        Visibility.refresh(plugin);
     }
 
     /** Ganz raus: Lobby-Server (BungeeCord), sonst Wartebereich. */
@@ -160,9 +177,8 @@ public final class ArenaManager {
         Arena a = arena(p);
         if (a != null) a.leave(p);
         queue.remove(p.getUniqueId());
-        if (!plugin.bungee().toLobby(p)) {
-            p.teleport(waitingLobby());
-            Kits.afterGame(p);
+        if (de.crafterteam.hideandseek.bridge.TurnierHook.shared() || !plugin.bungee().toLobby(p)) {
+            home(p);
             Msg.send(p, "<mut>Du hast die Runde verlassen.");
         }
         Visibility.refresh(plugin);
@@ -175,6 +191,7 @@ public final class ArenaManager {
             re.rejoin(p);
             return;
         }
+        if (de.crafterteam.hideandseek.bridge.TurnierHook.shared()) return;   // gemeinsamer Server: niemanden beim Betreten übernehmen
         p.teleport(waitingLobby());
         Kits.afterGame(p);
         Visibility.refresh(plugin);
