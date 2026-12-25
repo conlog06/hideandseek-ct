@@ -114,7 +114,8 @@ public final class ResourcePack implements Listener {
     }
 
     public void send(Player p) {
-        if (url == null) return;
+        // gemeinsamer Server: das Turnier-Plugin liefert ein Paket für alle Spielmodi aus
+        if (url == null || de.crafterteam.hideandseek.bridge.TurnierHook.sharedPack()) return;
         try {
             ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PACK_ID, URI.create(url), sha1);
             p.sendResourcePacks(ResourcePackRequest.resourcePackRequest()
@@ -129,7 +130,7 @@ public final class ResourcePack implements Listener {
     }
 
     public boolean loaded(Player p) {
-        return loaded.contains(p.getUniqueId());
+        return loaded.contains(p.getUniqueId()) || de.crafterteam.hideandseek.bridge.TurnierHook.sharedPack(p);
     }
 
     @EventHandler
