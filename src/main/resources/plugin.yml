@@ -4,7 +4,7 @@ main: de.crafterteam.hideandseek.HideAndSeek
 api-version: '26.3'
 author: Constantin
 description: Block-Verstecken für das CrafterTeam-Netzwerk – Hider werden zu Blöcken, Seeker suchen sie.
-softdepend: [LuckPerms, LobbySystem, PlaceholderAPI]
+softdepend: [LuckPerms, LobbySystem, PlaceholderAPI, Turnier]
 libraries:
   - com.mysql:mysql-connector-j:9.1.0
 commands:

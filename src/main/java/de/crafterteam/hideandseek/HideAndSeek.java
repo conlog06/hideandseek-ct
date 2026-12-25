@@ -58,6 +58,8 @@ public final class HideAndSeek extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        // gemeinsamer Server: MySQL-Zugangsdaten aus der Turnier-Config übernehmen (stehen dann nur an einer Stelle)
+        if (de.crafterteam.hideandseek.bridge.TurnierHook.mysql(getConfig(), "mysql")) getConfig().set("mysql.enabled", true);
         Items.init(this);
         Kits.init(this);
         MapCopier.cleanup(this);
