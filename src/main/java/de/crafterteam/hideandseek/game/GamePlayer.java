@@ -25,6 +25,11 @@ public final class GamePlayer {
     /** Abklingzeiten der Fähigkeiten (Zeitpunkt, ab dem wieder nutzbar) */
     public final java.util.Map<de.crafterteam.hideandseek.ability.Ability, Long> ready = new java.util.EnumMap<>(de.crafterteam.hideandseek.ability.Ability.class);
     public boolean swapUsed;
+    /** Anti-Camping: Ort und Zeitpunkt, seit dem der Hider in diesem Bereich bleibt */
+    public Location campAnchor;
+    public long campSince, campWarned;
+    /** Rundenstatistik: längstes Versteck (ms) */
+    public long roundLongest;
     public long tauntReady, lastTaunt, stunnedUntil, lastSwing, lastMiss, hideStart;
     public int finds, taunts;
     public boolean found;
@@ -53,6 +58,9 @@ public final class GamePlayer {
         finds = taunts = 0;
         ready.clear();
         swapUsed = false;
+        campAnchor = null;
+        campSince = campWarned = 0;
+        roundLongest = 0;
         found = false;
         offline = false;
         lastLocation = null;

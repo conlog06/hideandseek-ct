@@ -101,7 +101,7 @@ public final class TabList implements Listener {
         Component level = plugin.getConfig().getBoolean("tablist.show-level", true)
                 ? Msg.mm(" <dim>[<info>" + plugin.progression().level(p.getUniqueId()) + "<dim>]") : Component.empty();
         Component name = marker.append(rank.prefixComponent()).append(Component.text(p.getName(), nameColor))
-                .append(plugin.ranks().suffix(p)).append(level);
+                .append(Msg.mm(plugin.cosmetics().title(p.getUniqueId()))).append(plugin.ranks().suffix(p)).append(level);
         if (!name.equals(p.playerListName())) p.playerListName(name);
         int order = group + (999 - Math.max(0, Math.min(999, rank.priority())));
         Integer before = lastOrder.put(p.getUniqueId(), order);
@@ -169,6 +169,8 @@ public final class TabList implements Listener {
         m.put("xp", d == null ? "0" : String.valueOf(Progression.into(d.stat(de.crafterteam.hideandseek.stats.StatsRepository.Stat.XP))));
         m.put("wins", d == null ? "0" : String.valueOf(d.stat(de.crafterteam.hideandseek.stats.StatsRepository.Stat.WINS)));
         m.put("ping", String.valueOf(p.getPing()));
+        String ev = plugin.season().label();
+        m.put("event", ev.isEmpty() ? "" : "\n" + ev);
         if (a != null) {
             m.put("arena", String.valueOf(a.id()));
             m.put("map", a.map() == null ? (a.candidates().size() > 1 ? "Abstimmung" : "–") : Msg.esc(a.map().name()));

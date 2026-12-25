@@ -50,6 +50,10 @@ public final class HideAndSeek extends JavaPlugin {
     private ResourcePack pack;
     private Updater updater;
     private TabList tab;
+    private de.crafterteam.hideandseek.cosmetic.Season season;
+    private de.crafterteam.hideandseek.game.Tutorial tutorial;
+    private de.crafterteam.hideandseek.game.AfkWatch afk;
+    private de.crafterteam.hideandseek.bridge.DashboardSync dashboard;
 
     @Override
     public void onEnable() {
@@ -75,6 +79,10 @@ public final class HideAndSeek extends JavaPlugin {
         pack = new ResourcePack(this);
         updater = new Updater(this, getFile());
         tab = new TabList(this);
+        season = new de.crafterteam.hideandseek.cosmetic.Season(this);
+        tutorial = new de.crafterteam.hideandseek.game.Tutorial(this);
+        afk = new de.crafterteam.hideandseek.game.AfkWatch(this);
+        dashboard = new de.crafterteam.hideandseek.bridge.DashboardSync(this);
 
         db.start();
         stats.start();
@@ -89,6 +97,10 @@ public final class HideAndSeek extends JavaPlugin {
         getServer().getPluginManager().registerEvents(setup, this);
         getServer().getPluginManager().registerEvents(pack, this);
         getServer().getPluginManager().registerEvents(tab, this);
+        getServer().getPluginManager().registerEvents(afk, this);
+        season.start();
+        afk.start();
+        cosmetics.start();
         PluginCommand cmd = getCommand("hs");
         if (cmd != null) {
             HsCommand hs = new HsCommand(this);
@@ -101,6 +113,7 @@ public final class HideAndSeek extends JavaPlugin {
             lobby.init();
             ranks.start();
             tab.start();
+            dashboard.start();
             maps.installBundled();
             if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) de.crafterteam.hideandseek.bridge.Placeholders.hook(this);
             boolean shared = de.crafterteam.hideandseek.bridge.TurnierHook.shared();
@@ -183,6 +196,14 @@ public final class HideAndSeek extends JavaPlugin {
 
     public ResourcePack pack() {
         return pack;
+    }
+
+    public de.crafterteam.hideandseek.cosmetic.Season season() {
+        return season;
+    }
+
+    public de.crafterteam.hideandseek.game.Tutorial tutorial() {
+        return tutorial;
     }
 
     public TabList tab() {

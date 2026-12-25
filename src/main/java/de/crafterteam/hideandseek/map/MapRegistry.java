@@ -21,7 +21,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class MapRegistry {
 
     /** Im Jar mitgelieferte Maps (maps/&lt;id&gt;.yml + Quelle). */
-    public static final List<String> BUNDLED = List.of("hello-neighbor", "has-remake", "big-sawmill", "greenhouse");
+    public static final List<String> BUNDLED = List.of("hello-neighbor", "has-remake", "big-sawmill", "greenhouse", "winterdorf");
 
     private final HideAndSeek plugin;
     private final File dir;
@@ -100,6 +100,56 @@ public final class MapRegistry {
         } catch (IOException e) {
             plugin.getLogger().warning("Map " + id + ": " + e.getMessage());
         }
+    }
+
+    // ── Bewertungen ──────────────────────────────────────────────
+
+    private YamlConfiguration ratings;
+
+    private YamlConfiguration ratings() {
+        if (ratings == null) ratings = YamlConfiguration.loadConfiguration(new File(plugin.getDataFolder(), "ratings.yml"));
+        return ratings;
+    }
+
+    public void rate(GameMap m, boolean up) {
+        String k = m.id() + (up ? ".up" : ".down");
+        ratings().set(k, ratings().getInt(k) + 1);
+        try {
+            ratings().save(new File(plugin.getDataFolder(), "ratings.yml"));
+        } catch (IOException e) {
+            plugin.getLogger().warning("ratings.yml: " + e.getMessage());
+        }
+    }
+
+    public int[] rating(GameMap m) {
+        return new int[]{ratings().getInt(m.id() + ".up"), ratings().getInt(m.id() + ".down")};
+    }
+
+    /** Anteil positiver Bewertungen (geglättet, neue Maps = 50 %). */
+    public double score(GameMap m) {
+        int[] r = rating(m);
+        return (r[0] + 2.0) / (r[0] + r[1] + 4.0);
+    }
+
+    /** n Maps zufällig, gewichtet nach Bewertung (gute Maps öfter in der Abstimmung). */
+    public List<GameMap> weightedPick(List<GameMap> from, int n) {
+        List<GameMap> pool = new ArrayList<>(from), out = new ArrayList<>();
+        while (!pool.isEmpty() && out.size() < n) {
+            double total = 0;
+            for (GameMap m : pool) total += score(m);
+            double r = ThreadLocalRandom.current().nextDouble(total);
+            GameMap pick = pool.getLast();
+            for (GameMap m : pool) {
+                r -= score(m);
+                if (r <= 0) {
+                    pick = m;
+                    break;
+                }
+            }
+            out.add(pick);
+            pool.remove(pick);
+        }
+        return out;
     }
 
     public GameMap get(String id) {

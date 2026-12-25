@@ -25,10 +25,12 @@ public final class HsCommand implements TabExecutor {
 
     private final HideAndSeek plugin;
     private final SetupCommand setup;
+    private final PrivateCommand privateCmd;
 
     public HsCommand(HideAndSeek plugin) {
         this.plugin = plugin;
         this.setup = new SetupCommand(plugin);
+        this.privateCmd = new PrivateCommand(plugin);
     }
 
     @Override
@@ -60,6 +62,29 @@ public final class HsCommand implements TabExecutor {
                 if (p != null) de.crafterteam.hideandseek.progression.ProfileMenu.open(plugin, p);
             }
             case "top" -> top(s, args.length > 1 ? args[1] : "wins");
+            case "private", "privat" -> {
+                if (p != null) privateCmd.handle(p, args);
+            }
+            case "tutorial" -> {
+                if (p != null) plugin.tutorial().start(p);
+            }
+            case "spec", "zuschauen", "follow" -> {
+                if (p == null) return true;
+                Arena a = plugin.arenas().arena(p);
+                if (a == null) Msg.send(s, "<bad>Du bist in keiner Runde.");
+                else a.openSpectate(p);
+            }
+            case "rate" -> {
+                if (p == null || args.length < 3) return true;
+                Arena a = plugin.arenas().arena(p);
+                if (a == null) {
+                    Msg.send(s, "<mut>Die Runde ist schon vorbei.");
+                    return true;
+                }
+                boolean up = args[2].equalsIgnoreCase("up");
+                if (a.rate(p, args[1], up)) Msg.send(s, "<ok>Danke für deine Bewertung! " + (up ? "👍" : "👎"));
+                else Msg.send(s, "<mut>Du hast diese Map schon bewertet.");
+            }
             case "cosmetic" -> {
                 if (admin(s)) cosmetic(s, args);
             }
@@ -169,7 +194,8 @@ public final class HsCommand implements TabExecutor {
     private void help(CommandSender s) {
         Msg.send(s, Msg.LOGO + " <dim>v" + plugin.getPluginMeta().getVersion());
         Msg.send(s, "<txt>/hs join [arena] <dim>· <txt>/hs leave <dim>· <txt>/hs stats [spieler] <dim>· <txt>/hs top [stat]");
-        Msg.send(s, "<txt>/hs profil <dim>· <txt>/hs shop");
+        Msg.send(s, "<txt>/hs profil <dim>· <txt>/hs shop <dim>· <txt>/hs tutorial <dim>· <txt>/hs spec");
+        if (s.hasPermission("hideandseek.private")) Msg.send(s, "<txt>/hs private <dim>[invite|join|kick|start|open|close]");
         if (s.hasPermission("hideandseek.admin")) {
             Msg.send(s, "<txt>/hs maps <dim>· <txt>/hs setup <map> <dim>· <txt>/hs import <datei|ordner> <id>");
             Msg.send(s, "<txt>/hs setlobby <dim>· <txt>/hs start|stop [arena] <dim>· <txt>/hs arenas <dim>· <txt>/hs reload <dim>· <txt>/hs update");
@@ -206,7 +232,7 @@ public final class HsCommand implements TabExecutor {
     public List<String> onTabComplete(@NotNull CommandSender s, @NotNull Command cmd, @NotNull String label, String @NotNull [] args) {
         List<String> out = new ArrayList<>();
         if (args.length == 1) {
-            List<String> subs = new ArrayList<>(List.of("join", "leave", "stats", "top", "profil", "shop"));
+            List<String> subs = new ArrayList<>(List.of("join", "leave", "stats", "top", "profil", "shop", "tutorial", "spec", "private"));
             if (s.hasPermission("hideandseek.admin"))
                 subs.addAll(List.of("maps", "map", "setup", "import", "setlobby", "start", "stop", "arenas", "reload", "update", "cosmetic"));
             for (String x : subs) if (x.startsWith(args[0].toLowerCase(Locale.ROOT))) out.add(x);

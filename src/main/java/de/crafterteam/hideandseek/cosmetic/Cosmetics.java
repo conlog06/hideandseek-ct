@@ -32,7 +32,9 @@ public final class Cosmetics {
     }
 
     public boolean owns(PlayerData d, Cosmetic c) {
-        return c.free() || d != null && d.cosmetics.contains(c.id());
+        if (c.free()) return true;
+        if (d == null) return false;
+        return d.cosmetics.contains(c.id()) || c.achievement != null && d.achievements.contains(c.achievement);
     }
 
     /** Ausgewählte Kosmetik einer Kategorie (Standard, wenn nichts gewählt oder nicht im Besitz). */
@@ -58,7 +60,7 @@ public final class Cosmetics {
 
     public void openShop(Player p) {
         Gui gui = new Gui(3, "<dark_gray>HideAndSeek-Shop");
-        int[] slots = {10, 12, 14, 16};
+        int[] slots = {10, 11, 12, 14, 15, 16};
         int i = 0;
         for (Cosmetic.Category cat : Cosmetic.Category.values()) {
             Cosmetic sel = selected(p.getUniqueId(), cat);
@@ -85,9 +87,11 @@ public final class Cosmetics {
             if (c.category != cat) continue;
             boolean owned = owns(d, c), active = c == sel;
             List<String> lore = new ArrayList<>();
-            lore.add(c.free() ? "<mut>Standard" : "<mut>Preis: <acc>" + c.price + " Coins");
+            if (c.season != null) lore.add("<mut>Event-Kosmetik: " + c.season.label + " <dim>(fürs Mitspielen geschenkt)");
+            else if (c.achievement != null) lore.add("<mut>Freigeschaltet durch einen Erfolg");
+            else lore.add(c.free() ? "<mut>Standard" : "<mut>Preis: <acc>" + c.price + " Coins");
             lore.add("");
-            lore.add(active ? "<ok>✔ Ausgewählt" : owned ? "<acc>Klicke zum Auswählen" : "<acc>Klicke zum Kaufen");
+            lore.add(active ? "<ok>✔ Ausgewählt" : owned ? "<acc>Klicke zum Auswählen" : c.buyable() ? "<acc>Klicke zum Kaufen" : "<dim>Noch nicht freigeschaltet");
             if (cat == Cosmetic.Category.TAUNT && c.sound != null) lore.add("<dim>Beim Auswählen hörst du eine Probe");
             ItemStack icon = Items.glow(Items.make(c.icon, null, (owned ? "<ok>" : "<txt>") + c.title, lore.toArray(String[]::new)), active);
             if (c.model != null) Items.model(icon, c.model);
@@ -113,6 +117,11 @@ public final class Cosmetics {
             p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 1f, 1.2f);
             if (c.category == Cosmetic.Category.TAUNT) previewTaunt(p, c);
             openCategory(p, c.category);
+            return;
+        }
+        if (!c.buyable()) {
+            Msg.send(p, c.season != null ? "<mut>Gibt es nur während des Events " + c.season.label + "<mut> – einfach eine Runde spielen."
+                    : "<mut>Wird durch einen Erfolg freigeschaltet – schau ins Profil.");
             return;
         }
         plugin.coins().spend(p, c.price, "hideandseek_cosmetic", ok -> {
@@ -158,6 +167,10 @@ public final class Cosmetics {
             case FIND_HEARTS -> w.spawnParticle(Particle.HEART, at, 10, 0.5, 0.5, 0.5, 0);
             case FIND_LIGHTNING -> w.strikeLightningEffect(at);
             case FIND_SMOKE -> w.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, at, 20, 0.4, 0.4, 0.4, 0.02);
+            case FIND_SNOW -> {
+                w.spawnParticle(Particle.SNOWFLAKE, at, 60, 0.8, 0.8, 0.8, 0.05);
+                w.spawnParticle(Particle.ITEM_SNOWBALL, at, 20, 0.5, 0.5, 0.5, 0.1);
+            }
             case FIND_FIREWORK -> firework(at, Color.ORANGE);
             default -> w.spawnParticle(Particle.FIREWORK, at, 40, 0.4, 0.6, 0.4, 0.05);
         }
@@ -183,6 +196,48 @@ public final class Cosmetics {
             default -> {
             }
         }
+    }
+
+    // ── Spuren & Titel ───────────────────────────────────────────
+
+    private final java.util.Map<UUID, Location> lastPos = new java.util.HashMap<>();
+
+    public void start() {
+        Bukkit.getScheduler().runTaskTimer(plugin, this::trails, 20L, 3L);
+    }
+
+    /** Spur hinter dem Spieler – nie als Hider in der Runde (würde die Position verraten). */
+    private void trails() {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            Location l = p.getLocation();
+            Location before = lastPos.put(p.getUniqueId(), l);
+            if (before == null || !before.getWorld().equals(l.getWorld()) || before.distanceSquared(l) < 0.01) continue;
+            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
+            var a = plugin.arenas().arena(p);
+            if (a != null && (a.state().running() || a.state() == de.crafterteam.hideandseek.arena.ArenaState.ENDING)) {
+                var gp = a.gp(p.getUniqueId());
+                if (gp == null || !gp.seeker()) continue;
+            }
+            Cosmetic c = selected(p.getUniqueId(), Cosmetic.Category.TRAIL);
+            Location at = l.clone().add(0, 0.15, 0);
+            switch (c) {
+                case TRAIL_HEARTS -> l.getWorld().spawnParticle(Particle.HEART, at, 1, 0.2, 0, 0.2, 0);
+                case TRAIL_NOTES -> l.getWorld().spawnParticle(Particle.NOTE, at, 1, 0.2, 0, 0.2, 1);
+                case TRAIL_SOULFIRE -> l.getWorld().spawnParticle(Particle.SOUL_FIRE_FLAME, at, 2, 0.15, 0, 0.15, 0.01);
+                case TRAIL_ENCHANT -> l.getWorld().spawnParticle(Particle.ENCHANT, at.add(0, 0.6, 0), 6, 0.3, 0.3, 0.3, 0.5);
+                case TRAIL_SNOW -> l.getWorld().spawnParticle(Particle.SNOWFLAKE, at, 3, 0.2, 0.05, 0.2, 0.01);
+                case TRAIL_SOUL -> l.getWorld().spawnParticle(Particle.SOUL, at, 1, 0.2, 0, 0.2, 0.01);
+                default -> {
+                }
+            }
+        }
+        lastPos.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
+    }
+
+    /** Ausgewählter Titel als MiniMessage (leer = keiner). */
+    public String title(UUID id) {
+        Cosmetic c = selected(id, Cosmetic.Category.TITLE);
+        return c == null || c == Cosmetic.TITLE_NONE ? "" : " <dark_gray>«<gold>" + c.title + "<dark_gray>»";
     }
 
     private static void firework(Location at, Color color) {

@@ -42,6 +42,7 @@ public final class Rewards {
 
     /** label null = keine Chat-Meldung */
     public void giveRaw(UUID id, String name, int coins, int xp, String label) {
+        xp = (int) Math.round(xp * plugin.season().xpMultiplier());
         if (coins > 0) plugin.coins().add(id, coins, "hideandseek");
         if (xp > 0) plugin.lobby().addXp(id, xp);
         Map<StatsRepository.Stat, Long> d = new EnumMap<>(StatsRepository.Stat.class);

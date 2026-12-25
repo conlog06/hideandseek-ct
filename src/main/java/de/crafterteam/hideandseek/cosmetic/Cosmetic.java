@@ -35,11 +35,33 @@ public enum Cosmetic {
     DANCE_FIREWORKS(Category.DANCE, "Feuerwerk-Show", 1500, Material.FIREWORK_ROCKET, null, null, null),
     DANCE_NOTES(Category.DANCE, "Notenregen", 1000, Material.JUKEBOX, null, null, null),
     DANCE_TOTEM(Category.DANCE, "Totem-Wirbel", 2500, Material.TOTEM_OF_UNDYING, null, null, null),
-    DANCE_SPIN(Category.DANCE, "Pirouette", 1200, Material.FEATHER, null, null, null);
+    DANCE_SPIN(Category.DANCE, "Pirouette", 1200, Material.FEATHER, null, null, null),
+    // Spuren (nur im Wartebereich und als Seeker sichtbar – nie als Hider, das würde dich verraten)
+    TRAIL_NONE(Category.TRAIL, "Keine Spur", 0, Material.BARRIER, null, null, null),
+    TRAIL_HEARTS(Category.TRAIL, "Herzspur", 800, Material.RED_DYE, null, null, null),
+    TRAIL_NOTES(Category.TRAIL, "Notenspur", 800, Material.NOTE_BLOCK, null, null, null),
+    TRAIL_SOULFIRE(Category.TRAIL, "Seelenflamme", 1500, Material.SOUL_TORCH, null, null, null),
+    TRAIL_ENCHANT(Category.TRAIL, "Zauberglanz", 1200, Material.ENCHANTED_BOOK, null, null, null),
+    // Titel (Tab & Chat) – manche per Erfolg, manche kaufbar
+    TITLE_NONE(Category.TITLE, "Kein Titel", 0, Material.NAME_TAG, null, null, null),
+    TITLE_SNIFFER(Category.TITLE, "Spürnase", 0, Material.SPYGLASS, "sniffer"),
+    TITLE_INVISIBLE(Category.TITLE, "Unsichtbar", 0, Material.GLASS, "invisible"),
+    TITLE_TAUNT(Category.TITLE, "Taunt-König", 0, Material.BARREL, "cheeky_barrel"),
+    TITLE_HUNTER(Category.TITLE, "Jäger", 0, Material.IRON_SWORD, "hunter"),
+    TITLE_VETERAN(Category.TITLE, "Veteran", 0, Material.NETHERITE_SWORD, "veteran"),
+    TITLE_NINJA(Category.TITLE, "Ninja", 3000, Material.BLACK_DYE, null, null, null),
+    TITLE_GHOST(Category.TITLE, "Geist", 2500, Material.PHANTOM_MEMBRANE, null, null, null),
+    // Event-Kosmetik (Saison) – gibt es nur während des Events, wer eine Runde spielt, bekommt sie geschenkt
+    FIND_SNOW(Category.FIND, "Schneegestöber", 0, Material.SNOWBALL, Season.Kind.WINTER),
+    TAUNT_BELLS(Category.TAUNT, "Glöckchen", 0, Material.BELL, null, "taunt.bells", Sound.BLOCK_NOTE_BLOCK_CHIME, Season.Kind.WINTER, null),
+    TRAIL_SNOW(Category.TRAIL, "Schneeflocken", 0, Material.POWDER_SNOW_BUCKET, Season.Kind.WINTER),
+    TAUNT_SPOOKY(Category.TAUNT, "Gespenst", 0, Material.CARVED_PUMPKIN, null, "taunt.spooky", Sound.AMBIENT_CAVE, Season.Kind.HALLOWEEN, null),
+    TRAIL_SOUL(Category.TRAIL, "Seelenspur", 0, Material.SOUL_LANTERN, Season.Kind.HALLOWEEN);
 
     public enum Category {
         WEAPON("Seeker-Waffen", Material.IRON_SWORD), TAUNT("Taunt-Sounds", Material.NOTE_BLOCK),
-        FIND("Fund-Effekte", Material.FIREWORK_STAR), DANCE("Siegestänze", Material.FIREWORK_ROCKET);
+        FIND("Fund-Effekte", Material.FIREWORK_STAR), DANCE("Siegestänze", Material.FIREWORK_ROCKET),
+        TRAIL("Spuren", Material.BLAZE_POWDER), TITLE("Titel", Material.NAME_TAG);
 
         public final String title;
         public final Material icon;
@@ -54,7 +76,7 @@ public enum Cosmetic {
         }
 
         public Cosmetic fallback() {
-            for (Cosmetic c : Cosmetic.values()) if (c.category == this && c.price == 0) return c;
+            for (Cosmetic c : Cosmetic.values()) if (c.category == this && c.free()) return c;
             return null;
         }
     }
@@ -65,8 +87,24 @@ public enum Cosmetic {
     public final Material icon;
     public final String model, sound;
     public final Sound fallbackSound;
+    /** Nur während dieses Events erhältlich (geschenkt fürs Mitspielen) */
+    public final Season.Kind season;
+    /** Wird mit diesem Erfolg freigeschaltet */
+    public final String achievement;
 
     Cosmetic(Category category, String title, int price, Material icon, String model, String sound, Sound fallbackSound) {
+        this(category, title, price, icon, model, sound, fallbackSound, null, null);
+    }
+
+    Cosmetic(Category category, String title, int price, Material icon, String achievement) {
+        this(category, title, price, icon, null, null, null, null, achievement);
+    }
+
+    Cosmetic(Category category, String title, int price, Material icon, Season.Kind season) {
+        this(category, title, price, icon, null, null, null, season, null);
+    }
+
+    Cosmetic(Category category, String title, int price, Material icon, String model, String sound, Sound fallbackSound, Season.Kind season, String achievement) {
         this.category = category;
         this.title = title;
         this.price = price;
@@ -74,14 +112,21 @@ public enum Cosmetic {
         this.model = model;
         this.sound = sound;
         this.fallbackSound = fallbackSound;
+        this.season = season;
+        this.achievement = achievement;
     }
 
     public String id() {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    /** Standard (für alle) – nicht Event- oder Erfolgs-Kosmetik */
     public boolean free() {
-        return price == 0;
+        return price == 0 && season == null && achievement == null;
+    }
+
+    public boolean buyable() {
+        return price > 0;
     }
 
     public static Cosmetic byId(String id) {

@@ -33,6 +33,7 @@ public final class PlayerData {
     public long wallet;
     /** Rang-Pässe: Lieblingsblock und bevorzugte Rolle (HIDER/SEEKER) */
     public String favoriteBlock, preferredRole;
+    public boolean tutorialDone;
     volatile boolean dirty;
 
     public PlayerData(UUID id, String name) {
@@ -63,6 +64,7 @@ public final class PlayerData {
         o.addProperty("wallet", wallet);
         if (favoriteBlock != null) o.addProperty("favoriteBlock", favoriteBlock);
         if (preferredRole != null) o.addProperty("preferredRole", preferredRole);
+        o.addProperty("tutorialDone", tutorialDone);
         return o.toString();
     }
 
@@ -85,6 +87,7 @@ public final class PlayerData {
         wallet = o.has("wallet") ? o.get("wallet").getAsLong() : 0;
         favoriteBlock = o.has("favoriteBlock") ? o.get("favoriteBlock").getAsString() : null;
         preferredRole = o.has("preferredRole") ? o.get("preferredRole").getAsString() : null;
+        tutorialDone = o.has("tutorialDone") && o.get("tutorialDone").getAsBoolean();
     }
 
     private static JsonArray array(Set<String> s) {

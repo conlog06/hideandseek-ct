@@ -103,6 +103,23 @@ def jingle(notes, d=.11, shape="square"):
     return np.concatenate(out)
 
 
+def bells():
+    out = []
+    for n, d in ((76, .16), (76, .16), (76, .3), (76, .16), (76, .16), (76, .3), (76, .16), (79, .16), (72, .2), (74, .1), (76, .45)):
+        x = t(d)
+        f = 440 * 2 ** ((n - 69) / 12)
+        s = (np.sin(2 * np.pi * f * x) + .5 * np.sin(2 * np.pi * f * 2.76 * x) + .25 * np.sin(2 * np.pi * f * 5.4 * x)) * np.exp(-x * 7)
+        out.append(s * .35)
+    return np.concatenate(out)
+
+
+def spooky():
+    x = t(1.1)
+    f = 220 + 60 * np.sin(2 * np.pi * 3 * x)
+    s = np.sin(2 * np.pi * np.cumsum(f) / SR) * env(len(x), .1, .4) * .5
+    return s + np.random.default_rng(7).normal(0, .03, len(x)) * env(len(x), .1, .4)
+
+
 def found():
     return jingle([72, 76, 79, 84], .09)
 
@@ -123,6 +140,7 @@ def win():
 SOUNDS = {
     "taunt.honk": (honk, "Hupe"), "taunt.boing": (boing, "Boing"), "taunt.quack": (quack, "Quietscheente"),
     "taunt.cuckoo": (cuckoo, "Kuckuck"), "taunt.whistle": (whistle, "Pfiff"),
+    "taunt.bells": (bells, "Glöckchen"), "taunt.spooky": (spooky, "Gespenst"),
     "game.found": (found, "Hider gefunden"), "game.solid": (solid, "Eingerastet"),
     "game.start": (start, "Suche beginnt"), "game.win": (win, "Sieg"),
 }

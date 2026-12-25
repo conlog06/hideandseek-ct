@@ -1,0 +1,5 @@
+# Mitgelieferte Map (generiert mit tools/build_winterdorf.py) – verschneites Fichtendorf passend zur Lobby
+name: Winterdorf
+source: winterdorf.schem
+time: 1000
+blocks: [SNOW_BLOCK, BARREL, LANTERN, SPRUCE_PLANKS, SPRUCE_LOG, SPRUCE_LEAVES, HAY_BLOCK, BOOKSHELF, PACKED_ICE]

@@ -59,6 +59,8 @@ public final class DataStore {
             if (Bukkit.getPlayer(d.id) == null) return;
             cache.put(d.id, d);
             plugin.progression().onLoaded(d);
+            plugin.tutorial().maybeStart(p, d);
+            plugin.season().announce(p);
             List<Consumer<PlayerData>> l = waiting.remove(d.id);
             if (l != null) for (Consumer<PlayerData> c : l) c.accept(d);
         });

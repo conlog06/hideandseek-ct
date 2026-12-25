@@ -26,6 +26,9 @@ public final class ArenaManager {
     private final List<Arena> arenas = new ArrayList<>();
     private final Map<UUID, Arena> byPlayer = new java.util.concurrent.ConcurrentHashMap<>();
     private final Set<UUID> queue = new LinkedHashSet<>();
+    /** Private Runden (nicht in der Lobby-Auswahl, kein Auto-Join) */
+    private final List<Arena> privates = new ArrayList<>();
+    private int nextPrivateId = 101;
 
     public ArenaManager(HideAndSeek plugin) {
         this.plugin = plugin;
@@ -38,7 +41,9 @@ public final class ArenaManager {
 
     public void shutdown() {
         for (Arena a : arenas) a.shutdown();
+        for (Arena a : privates) a.shutdown();
         arenas.clear();
+        privates.clear();
         byPlayer.clear();
     }
 
@@ -48,6 +53,7 @@ public final class ArenaManager {
 
     public Arena get(int id) {
         for (Arena a : arenas) if (a.id() == id) return a;
+        for (Arena a : privates) if (a.id() == id) return a;
         return null;
     }
 
@@ -64,9 +70,45 @@ public final class ArenaManager {
         byPlayer.remove(id);
     }
 
+    // ── Private Runden ───────────────────────────────────────────
+
+    public List<Arena> privates() {
+        return Collections.unmodifiableList(privates);
+    }
+
+    public Arena privateOf(UUID owner) {
+        for (Arena a : privates) if (a.privateRound().owner.equals(owner)) return a;
+        return null;
+    }
+
+    public Arena createPrivate(Player owner) {
+        Arena existing = privateOf(owner.getUniqueId());
+        if (existing != null) return existing;
+        int max = plugin.getConfig().getInt("private.max-rounds", 4);
+        if (privates.size() >= max) return null;
+        Arena a = new Arena(plugin, nextPrivateId++);
+        a.makePrivate(new PrivateRound(owner));
+        privates.add(a);
+        Arena cur = arena(owner);
+        if (cur != null) cur.leave(owner);
+        queue.remove(owner.getUniqueId());
+        a.join(owner);
+        return a;
+    }
+
+    public void closePrivate(Arena a) {
+        if (!privates.remove(a)) return;
+        for (Player p : a.online()) {
+            a.leave(p);
+            home(p);
+        }
+        a.shutdown();
+    }
+
     /** Arena mit gehaltenem Platz nach Verbindungsabbruch. */
     public Arena rejoinArena(UUID id) {
         for (Arena a : arenas) if (a.hasOffline(id)) return a;
+        for (Arena a : privates) if (a.hasOffline(id)) return a;
         return null;
     }
 

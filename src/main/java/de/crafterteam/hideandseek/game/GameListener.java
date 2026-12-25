@@ -330,7 +330,8 @@ public final class GameListener implements Listener {
         Component prefix = plugin.ranks().prefix(source), coloredName = plugin.ranks().name(source), suffix = plugin.ranks().suffix(source);
         GamePlayer gp = arena == null ? null : arena.gp(source.getUniqueId());
         String role = gp == null || gp.role == Role.NONE ? "" : gp.role.label() + " <dim>| ";
-        e.renderer((src, name, message, viewer) -> Msg.mm(role).append(prefix).append(coloredName).append(suffix)
+        Component title = Msg.mm(plugin.cosmetics().title(source.getUniqueId()));
+        e.renderer((src, name, message, viewer) -> Msg.mm(role).append(prefix).append(coloredName).append(title).append(suffix)
                 .append(Msg.mm("<dim> » <txt>")).append(message));
     }
 }

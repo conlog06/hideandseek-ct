@@ -55,6 +55,52 @@ rewards:
   quest: {coins: 75, xp: 40}
   achievement: {coins: 100, xp: 50}
 
+# Endspiel-Hilfe: nur noch wenige Hider und wenig Zeit → ihre Blöcke funkeln regelmäßig kurz auf
+endgame:
+  enabled: true
+  max-hiders: 2
+  last-seconds: 60
+  interval: 20
+
+# Anti-Camping: wer zu lange im selben Bereich bleibt, muss öfter tauntten
+camping:
+  enabled: true
+  radius: 4
+  seconds: 120
+  interval: 20
+
+# AFK: zu lange inaktiv → raus aus der Runde (Recht hideandseek.afk.bypass = ausgenommen)
+afk:
+  enabled: true
+  waiting-seconds: 180
+  seeker-seconds: 90
+  hider-seconds: 240
+
+# Tutorial beim ersten Besuch (/hs tutorial jederzeit)
+tutorial:
+  enabled: true
+
+# Nach jeder Runde 👍/👎 für die Map – gut bewertete Maps kommen öfter in die Abstimmung
+map-rating: true
+
+# Saison-Events: auto (Winter 1.12.–6.1., Halloween 15.10.–2.11.), winter, halloween oder off
+season:
+  mode: auto
+  xp-multiplier: 1.5
+  particles: true
+
+# Private Runden (/hs private, Recht hideandseek.private) – eigene Zeiten/Modus/Map, nicht in der Lobby-Auswahl
+private:
+  max-rounds: 4
+  # Coins & Statistik auch in privaten Runden? (aus = kein Farmen)
+  rewards: false
+
+# Netzwerk-Dashboard (Render) & Discord-Bot: Live-Arenen, Bestenlisten, Map-Bewertungen
+# url = Adresse des Dashboards, key = PROXY_KEY von Render (wie beim BungeeSystem/Turnier)
+dashboard:
+  url: ''
+  key: ''
+
 # Mitgelieferte Maps (Hello Neighbor, HAS Haus, Sägewerk, Gewächshaus) beim ersten Start automatisch importieren
 bundled-maps: true
 
@@ -90,12 +136,12 @@ ranks:
   clantag-format: ' <dark_gray>[<yellow>{tag}<dark_gray>]'
 
 # Tab-Liste: Rang-Prefix, Rangfarbe, Clantag, Level, Sortierung nach Rang (in der Runde: Seeker → Hider → Zuschauer)
-# Platzhalter: {online} {max} {server} {rank} {level} {xp} {wins} {ping} – in Arenen zusätzlich {arena} {map} {state} {players} {max_arena} {hiders} {seekers} {role}
+# Platzhalter: {online} {max} {server} {rank} {level} {xp} {wins} {ping} {event} – in Arenen zusätzlich {arena} {map} {state} {players} {max_arena} {hiders} {seekers} {role}
 tablist:
   enabled: true
   show-level: true
   hide-nametags-ingame: true
-  header: '\n<logo>\n<dark_gray>CrafterTeam-Netzwerk\n'
+  header: '\n<logo>\n<dark_gray>CrafterTeam-Netzwerk{event}\n'
   footer-lobby: '\n<gray>Online <white>{online}<dark_gray> · <gray>Rang {rank}<dark_gray> · <gray>Level <aqua>{level}\n<dark_gray>/hs join · /hs shop · /hs profil\n'
   footer-waiting: '\n<gray>Arena <white>#{arena}<dark_gray> · <gray>Map <white>{map}<dark_gray> · <gray>Spieler <white>{players}/{max_arena}\n<gray>Rang {rank}<dark_gray> · <gray>Level <aqua>{level}<dark_gray> · <gray>Ping <white>{ping} ms\n'
   footer-ingame: '\n<gray>Arena <white>#{arena}<dark_gray> · <gray>Map <white>{map}<dark_gray> · {state}\n<#34D399>Hider {hiders}<dark_gray> · <#F97316>Seeker {seekers}<dark_gray> · <gray>Du: {role}\n'

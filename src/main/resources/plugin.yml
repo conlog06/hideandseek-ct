@@ -21,6 +21,12 @@ permissions:
   hideandseek.pass.role:
     description: Rollen-Pass – Seeker oder Hider bevorzugen
     default: op
+  hideandseek.private:
+    description: Private Runden erstellen (/hs private)
+    default: op
+  hideandseek.afk.bypass:
+    description: Wird nicht wegen AFK aus der Runde genommen
+    default: false
   hideandseek.vipstart:
     description: VIP-Start – Countdown im Wartebereich auf 10 Sekunden
     default: op
