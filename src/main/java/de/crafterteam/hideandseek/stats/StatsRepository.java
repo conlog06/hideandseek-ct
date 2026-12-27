@@ -7,8 +7,6 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.EnumMap;
@@ -167,12 +165,13 @@ public final class StatsRepository {
     }
 
     public void flush() {
-        if (!dirty || local == null) return;
+        if (local == null || !dirty && (plugin.isEnabled() || mysql())) return;   // beim Herunterfahren immer schreiben
         dirty = false;
         String data = local.saveToString();
+        long ticket = de.crafterteam.hideandseek.util.SafeFile.ticket();
         Runnable write = () -> {
             try {
-                Files.writeString(file.toPath(), data, StandardCharsets.UTF_8);
+                de.crafterteam.hideandseek.util.SafeFile.write(file.toPath(), data, ticket);
             } catch (IOException e) {
                 plugin.getLogger().warning("stats.yml: " + e.getMessage());
             }

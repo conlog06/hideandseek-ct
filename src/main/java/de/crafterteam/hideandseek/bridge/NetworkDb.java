@@ -89,7 +89,7 @@ public final class NetworkDb {
         if (!enabled) return;
         String props = m.getString("properties", "useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8");
         url = "jdbc:mysql://" + m.getString("host", "localhost") + ":" + m.getInt("port", 3306) + "/" + m.getString("database", "lobby")
-                + (props == null || props.isBlank() ? "" : "?" + props);
+                + (props == null || props.isBlank() ? "?connectTimeout=5000" : "?" + props + (props.contains("connectTimeout") ? "" : "&connectTimeout=5000"));
         user = m.getString("user", "root");
         password = m.getString("password", "");
         try {

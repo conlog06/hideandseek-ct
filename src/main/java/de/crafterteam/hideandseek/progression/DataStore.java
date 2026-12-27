@@ -98,6 +98,7 @@ public final class DataStore {
                     try {
                         d.fromJson(Files.readString(f.toPath(), StandardCharsets.UTF_8));
                     } catch (IOException e) {
+                        d.incomplete = true;
                         plugin.getLogger().warning("Spielerdaten " + id + ": " + e.getMessage());
                     }
                 }
@@ -112,7 +113,10 @@ public final class DataStore {
                     }
                 }
                 Bukkit.getScheduler().runTask(plugin, () -> done.accept(d));
-            }, () -> Bukkit.getScheduler().runTask(plugin, () -> done.accept(d)));
+            }, () -> {
+                d.incomplete = true;
+                Bukkit.getScheduler().runTask(plugin, () -> done.accept(d));
+            });
         });
     }
 
@@ -128,6 +132,7 @@ public final class DataStore {
 
     public void save(PlayerData d) {
         d.dirty = false;
+        if (d.incomplete) return;
         String json = d.toJson(), name = d.name == null ? "?" : d.name;
         if (plugin.db().enabled()) {
             plugin.db().run(con -> {
@@ -143,9 +148,10 @@ public final class DataStore {
             return;
         }
         File f = new File(dir, d.id + ".json");
+        long ticket = de.crafterteam.hideandseek.util.SafeFile.ticket();
         Runnable write = () -> {
             try {
-                Files.writeString(f.toPath(), json, StandardCharsets.UTF_8);
+                de.crafterteam.hideandseek.util.SafeFile.write(f.toPath(), json, ticket);
             } catch (IOException e) {
                 plugin.getLogger().warning("Spielerdaten speichern: " + e.getMessage());
             }

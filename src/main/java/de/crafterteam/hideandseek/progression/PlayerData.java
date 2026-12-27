@@ -35,6 +35,8 @@ public final class PlayerData {
     public String favoriteBlock, preferredRole;
     public boolean tutorialDone;
     volatile boolean dirty;
+    /** Laden fehlgeschlagen: nur Standardwerte – darf nie gespeichert werden (sonst wären die echten Daten weg) */
+    volatile boolean incomplete;
 
     public PlayerData(UUID id, String name) {
         this.id = id;
