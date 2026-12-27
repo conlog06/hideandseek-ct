@@ -58,15 +58,16 @@ public final class DisguiseManager {
         Disguise d = byOwner.get(p.getUniqueId());
         if (d != null) {
             if (d.solid != null) unsolid(d);
-            d.material = mat;
-            if (d.display != null && d.display.isValid()) d.display.setBlock(mat.createBlockData());
+            d.material(mat);
+            if (d.display != null && d.display.isValid()) d.display.setBlock(d.data());
             return d;
         }
         d = new Disguise(p.getUniqueId(), mat);
         Location loc = p.getLocation();
         d.last = loc.clone();
+        Disguise nd = d;
         d.display = p.getWorld().spawn(displayLoc(loc), BlockDisplay.class, e -> {
-            e.setBlock(mat.createBlockData());
+            e.setBlock(nd.data());
             e.setPersistent(false);
             e.setTeleportDuration(2);
         });
@@ -120,30 +121,53 @@ public final class DisguiseManager {
         });
         byOwner.put(d.owner, d);
         byHitbox.put(d.hitbox.getUniqueId(), d);
-        SolidBlockHandler.show(arena.online(), b, mat.createBlockData());
+        SolidBlockHandler.show(arena.online(), b, d.data());
         return true;
     }
 
+    /** Empfänger-Liste nur einmal pro Tick aufbauen (statt pro Hider und Paket). */
+    private List<Player> tickOnline;
+    private boolean inTick;
+
     public void tick() {
         tick++;
+        if (byOwner.isEmpty()) return;
+        tickOnline = null;
+        inTick = true;
+        try {
+            tick0();
+        } finally {
+            inTick = false;
+            tickOnline = null;
+        }
+    }
+
+    private void tick0() {
         int solidAfter = Math.max(1, arena.plugin().getConfig().getInt("solid-after", 4)) * 20;
         long now = System.currentTimeMillis();
         List<UUID> expired = new ArrayList<>();
-        for (Disguise d : byOwner.values()) {
+        for (Disguise d : new ArrayList<>(byOwner.values())) {
             if (d.decoy) {
                 if (now >= d.expires) expired.add(d.owner);
-                else if (tick % 40 == 0) SolidBlockHandler.show(receivers(d), d.solid, d.material.createBlockData());
+                else if (tick % 40 == 0) SolidBlockHandler.show(receivers(d), d.solid, d.data());
                 continue;
             }
             Player p = Bukkit.getPlayer(d.owner);
             if (p == null || !p.getWorld().equals(arena.world())) continue;
+            if (d.display == null || !d.display.isValid() || d.hitbox == null || !d.hitbox.isValid()) {
+                // Entitäten verloren (Chunk entladen, /kill …): neu erzeugen
+                Material m = d.material;
+                remove(d.owner);
+                apply(p, m);
+                continue;
+            }
             Location loc = p.getLocation();
             if (d.solid != null) {
                 if (!sameBlock(loc, d.solid) || d.last == null || d.last.distanceSquared(loc) > 0.04) {
                     unsolid(d);
                     Msg.bar(p, "<acc>Bewegt – du bist wieder ein beweglicher Block");
                 } else {
-                    if (tick % 40 == 0) SolidBlockHandler.show(receivers(d), d.solid, d.material.createBlockData());
+                    if (tick % 40 == 0) SolidBlockHandler.show(receivers(d), d.solid, d.data());
                     if (tick % 20 == 0) Msg.bar(p, "<ok>■ Solide <dim>· <mut>" + Msg.pretty(d.material));
                     continue;
                 }
@@ -180,7 +204,7 @@ public final class DisguiseManager {
         d.solidSince = System.currentTimeMillis();
         d.display.setBlock(AIR);
         d.hitbox.teleport(b.getLocation().add(0.5, -0.01, 0.5));
-        SolidBlockHandler.show(receivers(d), b, d.material.createBlockData());
+        SolidBlockHandler.show(receivers(d), b, d.data());
         arena.plugin().pack().playTo(p, p.getLocation(), "game.solid", Sound.BLOCK_STONE_PLACE, 0.8f, 1.2f);
         Msg.bar(p, "<ok>■ Solide <dim>· <mut>" + Msg.pretty(d.material));
     }
@@ -196,7 +220,7 @@ public final class DisguiseManager {
         SolidBlockHandler.restore(receivers(d), b);
         Player p = Bukkit.getPlayer(d.owner);
         if (d.display != null && d.display.isValid()) {
-            d.display.setBlock(d.material.createBlockData());
+            d.display.setBlock(d.data());
             if (p != null) d.display.teleport(displayLoc(p.getLocation()));
         }
         if (d.hitbox != null && d.hitbox.isValid() && p != null) d.hitbox.teleport(hitboxLoc(p.getLocation()));
@@ -207,13 +231,15 @@ public final class DisguiseManager {
     public void sendFakesTo(Player viewer) {
         for (Disguise d : byOwner.values()) {
             if (d.solid == null || d.owner.equals(viewer.getUniqueId())) continue;
-            if (viewer.getWorld().equals(d.solid.getWorld())) viewer.sendBlockChange(d.solid.getLocation(), d.material.createBlockData());
+            if (viewer.getWorld().equals(d.solid.getWorld())) viewer.sendBlockChange(d.solid.getLocation(), d.data());
         }
     }
 
     private List<Player> receivers(Disguise d) {
-        List<Player> l = new ArrayList<>();
-        for (Player p : arena.online()) if (!p.getUniqueId().equals(d.owner)) l.add(p);
+        List<Player> all = tickOnline != null ? tickOnline : arena.online();
+        if (tickOnline == null && inTick) tickOnline = all;
+        List<Player> l = new ArrayList<>(all.size());
+        for (Player p : all) if (!p.getUniqueId().equals(d.owner)) l.add(p);
         return l;
     }
 

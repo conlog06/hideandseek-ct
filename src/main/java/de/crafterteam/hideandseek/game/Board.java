@@ -20,6 +20,8 @@ import java.util.UUID;
 public final class Board {
 
     private static final Map<UUID, Scoreboard> boards = new HashMap<>();
+    /** Zuletzt gesendete Zeilen – nur geänderte Zeilen werden neu gesetzt (spart Pakete & MiniMessage-Parsing) */
+    private static final Map<UUID, String[]> last = new HashMap<>();
     private static final int MAX = 15;
 
     private Board() {
@@ -33,6 +35,7 @@ public final class Board {
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
             o.numberFormat(NumberFormat.blank());
             boards.put(p.getUniqueId(), sb);
+            last.remove(p.getUniqueId());
         }
         if (p.getScoreboard() != sb) p.setScoreboard(sb);
         return sb;
@@ -43,18 +46,32 @@ public final class Board {
         Objective o = sb.getObjective("hs");
         if (o == null) return;
         int n = Math.min(MAX, lines.size());
+        String[] prev = last.get(p.getUniqueId());
+        boolean sameCount = prev != null && prev.length == n;
+        String[] now = new String[n];
         for (int i = 0; i < MAX; i++) {
-            String key = "§" + Integer.toHexString(i % 16) + "§r" + (i >= 16 ? i : "");
+            String key = KEYS[i];
             if (i < n) {
+                now[i] = lines.get(i);
+                if (sameCount && now[i].equals(prev[i])) continue;
                 Score s = o.getScore(key);
                 s.setScore(n - i);
-                s.customName(Msg.mm(lines.get(i)));
-            } else if (sb.getEntries().contains(key)) sb.resetScores(key);
+                s.customName(Msg.mm(now[i]));
+            } else if (prev == null || i < prev.length) sb.resetScores(key);
         }
+        last.put(p.getUniqueId(), now);
+    }
+
+    private static final String[] KEYS = new String[MAX];
+
+    static {
+        for (int i = 0; i < MAX; i++) KEYS[i] = "§" + Integer.toHexString(i) + "§r";
     }
 
     public static void remove(Player p) {
-        boards.remove(p.getUniqueId());
-        p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
+        last.remove(p.getUniqueId());
+        Scoreboard sb = boards.remove(p.getUniqueId());
+        // Nur zurücksetzen, wenn der Spieler noch unsere Seitenleiste hat (fremde Scoreboards nicht überschreiben)
+        if (sb != null && p.getScoreboard() == sb) p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
     }
 }

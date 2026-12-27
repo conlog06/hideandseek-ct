@@ -58,11 +58,33 @@ public final class TabList implements Listener {
     public void updateAll() {
         if (!enabled()) return;
         var online = new ArrayList<Player>(Bukkit.getOnlinePlayers());
-        for (Player p : online) tabName(p);
-        for (Player viewer : online) {
-            teams(viewer, online);
-            header(viewer, online.size());
+        if (online.isEmpty()) return;
+        // Team-Daten pro Ziel nur einmal berechnen (statt pro Betrachter × Ziel)
+        boolean hideCfg = plugin.getConfig().getBoolean("tablist.hide-nametags-ingame", true);
+        Map<Player, Spec> specs = new HashMap<>();
+        for (Player p : online) {
+            tabName(p);
+            specs.put(p, spec(p));
         }
+        String season = plugin.season().label();
+        for (Player viewer : online) {
+            teams(viewer, online, specs, hideCfg);
+            header(viewer, online.size(), season);
+        }
+    }
+
+    private record Spec(Rank rank, Component prefix, Component suffix, String base) {
+        String team(boolean hide) {
+            return base + (hide ? "h" : "s");
+        }
+    }
+
+    private Spec spec(Player target) {
+        Rank rank = plugin.ranks().rank(target);
+        Component prefix = rank.prefixComponent(), suffix = plugin.ranks().suffix(target);
+        int h = Objects.hash(rank.prefix(), rank.color(), suffix);
+        String base = "hs" + String.format("%03d", Math.max(0, Math.min(999, rank.priority()))) + Integer.toHexString(h);
+        return new Spec(rank, prefix, suffix, base);
     }
 
     /** Einzelnen Spieler sofort neu (Join, Clantag, Rollenwechsel). */
@@ -110,23 +132,21 @@ public final class TabList implements Listener {
 
     // ── Nametags (Teams) ─────────────────────────────────────────
 
-    private void teams(Player viewer, java.util.List<Player> online) {
+    private void teams(Player viewer, java.util.List<Player> online, Map<Player, Spec> specs, boolean hideCfg) {
         Scoreboard sb = viewer.getScoreboard();
         Map<String, String> done = assigned.computeIfAbsent(sb, k -> new HashMap<>());
         Arena va = plugin.arenas().arena(viewer);
-        boolean hide = va != null && (va.state().running() || va.state() == ArenaState.ENDING) && plugin.getConfig().getBoolean("tablist.hide-nametags-ingame", true);
+        boolean hide = hideCfg && va != null && (va.state().running() || va.state() == ArenaState.ENDING);
         for (Player target : online) {
-            Rank rank = plugin.ranks().rank(target);
-            Component prefix = rank.prefixComponent(), suffix = plugin.ranks().suffix(target);
-            String key = Objects.hash(rank.prefix(), rank.color(), suffix, hide) + "";
-            String teamName = "hs" + String.format("%03d", Math.max(0, Math.min(999, rank.priority()))) + Integer.toHexString(key.hashCode());
+            Spec spec = specs.get(target);
+            String teamName = spec.team(hide);
             if (teamName.equals(done.get(target.getName())) && sb.getTeam(teamName) != null) continue;
             Team team = sb.getTeam(teamName);
             if (team == null) {
                 team = sb.registerNewTeam(teamName);
-                team.prefix(prefix);
-                team.suffix(suffix);
-                team.color(rank.color());
+                team.prefix(spec.prefix());
+                team.suffix(spec.suffix());
+                team.color(spec.rank().color());
                 team.setOption(Team.Option.NAME_TAG_VISIBILITY, hide ? Team.OptionStatus.NEVER : Team.OptionStatus.ALWAYS);
                 team.setOption(Team.Option.COLLISION_RULE, Team.OptionStatus.NEVER);
             }
@@ -144,12 +164,12 @@ public final class TabList implements Listener {
 
     // ── Header / Footer ──────────────────────────────────────────
 
-    private void header(Player p, int online) {
+    private void header(Player p, int online, String season) {
         Arena a = plugin.arenas().arena(p);
         String situation = a == null ? "lobby" : a.state().running() || a.state() == ArenaState.ENDING ? "ingame" : "waiting";
         String header = plugin.getConfig().getString("tablist.header", "\n<logo>\n<dim>CrafterTeam-Netzwerk\n");
         String footer = plugin.getConfig().getString("tablist.footer-" + situation, "");
-        Map<String, String> ph = placeholders(p, a, online);
+        Map<String, String> ph = placeholders(p, a, online, season);
         header = apply(header, ph);
         footer = apply(footer, ph);
         String both = header + "\u0000" + footer;
@@ -158,7 +178,7 @@ public final class TabList implements Listener {
         p.sendPlayerListHeaderAndFooter(Msg.mm(header), Msg.mm(footer));
     }
 
-    private Map<String, String> placeholders(Player p, Arena a, int online) {
+    private Map<String, String> placeholders(Player p, Arena a, int online, String ev) {
         Map<String, String> m = new HashMap<>();
         m.put("online", String.valueOf(online));
         m.put("max", String.valueOf(Bukkit.getMaxPlayers()));
@@ -169,7 +189,6 @@ public final class TabList implements Listener {
         m.put("xp", d == null ? "0" : String.valueOf(Progression.into(d.stat(de.crafterteam.hideandseek.stats.StatsRepository.Stat.XP))));
         m.put("wins", d == null ? "0" : String.valueOf(d.stat(de.crafterteam.hideandseek.stats.StatsRepository.Stat.WINS)));
         m.put("ping", String.valueOf(p.getPing()));
-        String ev = plugin.season().label();
         m.put("event", ev.isEmpty() ? "" : "\n" + ev);
         if (a != null) {
             m.put("arena", String.valueOf(a.id()));

@@ -1,6 +1,7 @@
 package de.crafterteam.hideandseek.arena;
 
 import de.crafterteam.hideandseek.HideAndSeek;
+import de.crafterteam.hideandseek.map.GameMap;
 import de.crafterteam.hideandseek.game.GamePlayer;
 import de.crafterteam.hideandseek.game.Kits;
 import de.crafterteam.hideandseek.game.Visibility;
@@ -29,6 +30,24 @@ public final class ArenaManager {
     /** Private Runden (nicht in der Lobby-Auswahl, kein Auto-Join) */
     private final List<Arena> privates = new ArrayList<>();
     private int nextPrivateId = 101;
+
+    /** Map-Bewertung: Spieler → (Map-ID, gültig bis). Bleibt nach Rundenende 3 Minuten klickbar. */
+    private final Map<UUID, Map.Entry<String, Long>> ratable = new java.util.HashMap<>();
+
+    public void allowRating(UUID player, String mapId) {
+        ratable.put(player, Map.entry(mapId, System.currentTimeMillis() + 180_000L));
+    }
+
+    /** @return true = gezählt, false = schon bewertet / abgelaufen */
+    public boolean rate(Player p, String mapId, boolean up) {
+        var e = ratable.get(p.getUniqueId());
+        if (e == null || !e.getKey().equals(mapId) || System.currentTimeMillis() > e.getValue()) return false;
+        GameMap m = plugin.maps().get(mapId);
+        if (m == null) return false;
+        ratable.remove(p.getUniqueId());
+        plugin.maps().rate(m, up);
+        return true;
+    }
 
     public ArenaManager(HideAndSeek plugin) {
         this.plugin = plugin;
@@ -245,6 +264,7 @@ public final class ArenaManager {
 
     public void onQuit(Player p) {
         queue.remove(p.getUniqueId());
+        ratable.remove(p.getUniqueId());
         Arena a = arena(p);
         if (a != null) a.quit(p);
         byPlayer.remove(p.getUniqueId());

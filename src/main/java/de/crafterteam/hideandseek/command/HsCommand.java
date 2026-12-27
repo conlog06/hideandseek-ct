@@ -76,14 +76,9 @@ public final class HsCommand implements TabExecutor {
             }
             case "rate" -> {
                 if (p == null || args.length < 3) return true;
-                Arena a = plugin.arenas().arena(p);
-                if (a == null) {
-                    Msg.send(s, "<mut>Die Runde ist schon vorbei.");
-                    return true;
-                }
                 boolean up = args[2].equalsIgnoreCase("up");
-                if (a.rate(p, args[1], up)) Msg.send(s, "<ok>Danke für deine Bewertung! " + (up ? "👍" : "👎"));
-                else Msg.send(s, "<mut>Du hast diese Map schon bewertet.");
+                if (plugin.arenas().rate(p, args[1], up)) Msg.send(s, "<ok>Danke für deine Bewertung! " + (up ? "👍" : "👎"));
+                else Msg.send(s, "<mut>Bewertung nicht möglich <dim>(schon bewertet oder abgelaufen)");
             }
             case "cosmetic" -> {
                 if (admin(s)) cosmetic(s, args);
@@ -117,6 +112,7 @@ public final class HsCommand implements TabExecutor {
             case "reload" -> {
                 if (!admin(s)) return true;
                 plugin.reloadConfig();
+                plugin.season().invalidate();
                 plugin.maps().load();
                 Msg.send(s, "<ok>Config und Maps neu geladen. <mut>(Anzahl Arenen & MySQL erst nach Neustart)");
             }

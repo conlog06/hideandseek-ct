@@ -155,6 +155,6 @@ public final class DataStore {
     }
 
     public void saveAll() {
-        for (PlayerData d : cache.values()) save(d);
+        for (PlayerData d : cache.values()) if (d.dirty) save(d);
     }
 }

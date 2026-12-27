@@ -68,7 +68,6 @@ public final class Arena {
     /** Map-Abstimmung: bis zu 3 Maps, entschieden 10 s vor Start */
     private final List<GameMap> candidates = new ArrayList<>();
     private final List<UUID> winners = new ArrayList<>();
-    private final java.util.Set<UUID> rated = new java.util.HashSet<>();
     /** Private Runde (null = öffentliche Arena) */
     private PrivateRound priv;
     private int danceStep;
@@ -389,7 +388,7 @@ public final class Arena {
         for (GamePlayer gp : gone) {
             players.remove(gp.id);
             if (gp.hider()) {
-                plugin.stats().add(gp.id, gp.name, Stat.FOUND, 1);
+                if (ranked()) plugin.stats().add(gp.id, gp.name, Stat.FOUND, 1);
                 broadcast("<hid>" + Msg.esc(gp.name) + " <mut>ist nicht zurückgekommen und zählt als gefunden.");
             }
         }
@@ -915,7 +914,7 @@ public final class Arena {
         if (!tauntWindow) {
             tauntWindow = true;
             for (GamePlayer gp : players.values()) if (gp.hider()) gp.lastTaunt = Math.max(gp.lastTaunt, now);
-            broadcast("<acc>Letzte " + window + " Sekunden: <mut>Hider müssen alle " + interval / 1000 + " s tauntten!");
+            broadcast("<acc>Letzte " + window + " Sekunden: <mut>Hider müssen alle " + interval / 1000 + " s taunten!");
             return;
         }
         for (GamePlayer gp : players.values()) {
@@ -954,7 +953,7 @@ public final class Arena {
         }
     }
 
-    /** Wer zu lange im selben Bereich bleibt, muss öfter tauntten. */
+    /** Wer zu lange im selben Bereich bleibt, muss öfter taunten. */
     private void antiCamping() {
         if (!plugin.getConfig().getBoolean("camping.enabled", true)) return;
         double radius = plugin.getConfig().getDouble("camping.radius", 4);
@@ -1012,19 +1011,10 @@ public final class Arena {
                 .append(Msg.mm(" "))
                 .append(Msg.mm("<bad><b>[👎]").clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/hs rate " + id + " down"))
                         .hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(Msg.mm("<bad>Nicht so gut"))));
-        for (Player p : online()) p.sendMessage(msg);
-    }
-
-    /** Bewertung der Map dieser Runde (einmal pro Spieler und Runde). */
-    public boolean rate(Player p, String mapId, boolean up) {
-        if (map == null || !map.id().equals(mapId) || !players.containsKey(p.getUniqueId())) return false;
-        if (!rated.add(p.getUniqueId())) return false;
-        plugin.maps().rate(map, up);
-        return true;
-    }
-
-    public boolean ratedOrPlayed(Player p) {
-        return rated.contains(p.getUniqueId());
+        for (Player p : online()) {
+            plugin.arenas().allowRating(p.getUniqueId(), id);
+            p.sendMessage(msg);
+        }
     }
 
     // ── Zuschauer ────────────────────────────────────────────────
@@ -1124,7 +1114,7 @@ public final class Arena {
         BoundingBox border = map.border();
         for (org.bukkit.block.BlockFace f : faces) {
             Block b = feet.getRelative(f);
-            if (border != null && !border.contains(b.getLocation().add(0.5, 0.5, 0.5).toVector())) continue;
+            if (border != null && !border.contains(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5)) continue;
             if (!b.getRelative(org.bukkit.block.BlockFace.DOWN).getType().isSolid()) continue;
             if (b.getLocation().add(0.5, 0, 0.5).distanceSquared(p.getLocation()) < 0.5) continue;
             if (disguises.addDecoy(p, m, b, 20_000L)) {
@@ -1208,9 +1198,10 @@ public final class Arena {
             return null;
         }
         BoundingBox border = map.border();
-        if (border != null && !border.clone().expand(0.3).contains(to.toVector())) {
+        if (border != null && !inside(border, to, 0.3)) {
             Msg.bar(p, "<bad>Hier ist die Grenze der Map!");
-            if (border.contains(from.toVector())) return from;
+            // from mit demselben Rand prüfen – sonst landet man am Rand fälschlich am Spawn
+            if (inside(border, from, 0.3)) return from;
             Location back = (gp.seeker() ? map.seekerSpawn() : map.hiderSpawn()).in(world);
             back.setYaw(to.getYaw());
             back.setPitch(to.getPitch());
@@ -1227,6 +1218,12 @@ public final class Arena {
             }
         }
         return null;
+    }
+
+    private static boolean inside(BoundingBox b, Location l, double pad) {
+        double x = l.getX(), y = l.getY(), z = l.getZ();
+        return x >= b.getMinX() - pad && x <= b.getMaxX() + pad && y >= b.getMinY() - pad && y <= b.getMaxY() + pad
+                && z >= b.getMinZ() - pad && z <= b.getMaxZ() + pad;
     }
 
     /** Knopf mit Teleport-Ziel (aus der Map-Datei). */
@@ -1325,7 +1322,6 @@ public final class Arena {
         World old = world;
         world = null;
         for (Player p : list) plugin.arenas().home(p);
-        rated.clear();
         MapCopier.discard(plugin, old);
         lastMap = map;
         map = null;
@@ -1422,19 +1418,24 @@ public final class Arena {
         List<String> names = new ArrayList<>();
         for (Player p : list) names.add(p.getName());
         boolean hideTags = state.running();
+        boolean round = state.running() || state == ArenaState.ENDING;
+        // pro Durchlauf einmal zählen statt pro Spieler
+        String counts = round ? "<hid>Hider <txt>" + WinCheck.hiders(players.values()) + " <dim>· <see>Seeker <txt>" + WinCheck.seekers(players.values()) : null;
+        String mapLine = "<mut>Map <txt>" + (map != null ? Msg.esc(map.name()) : candidates.size() > 1 ? "<acc>Abstimmung" : "–");
+        String stateLine = "<mut>Status " + state.label() + (state == ArenaState.WAITING ? "" : " <txt>" + Msg.time(timer));
         for (Player p : list) {
             GamePlayer gp = players.get(p.getUniqueId());
             List<String> l = new ArrayList<>();
             l.add("<dim>─────────────────");
-            l.add("<mut>Map <txt>" + (map != null ? Msg.esc(map.name()) : candidates.size() > 1 ? "<acc>Abstimmung" : "–"));
+            l.add(mapLine);
             l.add("<mut>Arena <txt>#" + id);
-            l.add("<mut>Status " + state.label() + (state == ArenaState.WAITING ? "" : " <txt>" + Msg.time(timer)));
+            l.add(stateLine);
             l.add(" ");
-            if (state.running() || state == ArenaState.ENDING) {
+            if (round) {
                 l.add("<mut>Rolle " + (gp == null ? Role.NONE.label() : gp.role.label()));
                 Disguise d = disguises.get(p.getUniqueId());
                 if (d != null) l.add("<mut>Block <txt>" + Msg.pretty(d.material()) + (d.solid() ? " <ok>■" : ""));
-                l.add("<hid>Hider <txt>" + WinCheck.hiders(players.values()) + " <dim>· <see>Seeker <txt>" + WinCheck.seekers(players.values()));
+                l.add(counts);
                 l.add("<mut>Modus <txt>" + (infection ? "Infektion" : "Klassisch"));
                 if (gp != null && gp.finds > 0) l.add("<mut>Funde <txt>" + gp.finds);
             } else {

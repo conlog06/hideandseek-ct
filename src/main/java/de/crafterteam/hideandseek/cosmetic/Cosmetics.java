@@ -207,18 +207,27 @@ public final class Cosmetics {
     }
 
     /** Spur hinter dem Spieler – nie als Hider in der Runde (würde die Position verraten). */
+    private int trailTick;
+
     private void trails() {
+        // Aufräumen nicht alle 3 Ticks, sondern etwa alle 5 Sekunden
+        if (++trailTick % 33 == 0) lastPos.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
         for (Player p : Bukkit.getOnlinePlayers()) {
+            // billigste Prüfung zuerst: ohne Spur nichts zu tun
+            Cosmetic c = selected(p.getUniqueId(), Cosmetic.Category.TRAIL);
+            if (c == null || c == Cosmetic.TRAIL_NONE) {
+                lastPos.remove(p.getUniqueId());
+                continue;
+            }
             Location l = p.getLocation();
             Location before = lastPos.put(p.getUniqueId(), l);
-            if (before == null || !before.getWorld().equals(l.getWorld()) || before.distanceSquared(l) < 0.01) continue;
+            if (before == null || before.getWorld() != l.getWorld() || before.distanceSquared(l) < 0.01) continue;
             if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) continue;
             var a = plugin.arenas().arena(p);
             if (a != null && (a.state().running() || a.state() == de.crafterteam.hideandseek.arena.ArenaState.ENDING)) {
                 var gp = a.gp(p.getUniqueId());
                 if (gp == null || !gp.seeker()) continue;
             }
-            Cosmetic c = selected(p.getUniqueId(), Cosmetic.Category.TRAIL);
             Location at = l.clone().add(0, 0.15, 0);
             switch (c) {
                 case TRAIL_HEARTS -> l.getWorld().spawnParticle(Particle.HEART, at, 1, 0.2, 0, 0.2, 0);
@@ -231,7 +240,6 @@ public final class Cosmetics {
                 }
             }
         }
-        lastPos.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);
     }
 
     /** Ausgewählter Titel als MiniMessage (leer = keiner). */

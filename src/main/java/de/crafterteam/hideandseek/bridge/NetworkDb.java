@@ -158,10 +158,30 @@ public final class NetworkDb {
         lastLobbies = signature;
         lastLobbiesFull = lastLobbiesTouch = now;
         run(con -> {
-            exec(con, "delete from ls_game_lobbies where server = ? and game = ?", srv, game);
-            for (Object[] r : rows)
-                exec(con, "insert into ls_game_lobbies (server, game, lobby_id, map, state, players, max_players, updated) values (?, ?, ?, ?, ?, ?, ?, ?)",
-                        srv, game, r[0], r[1], r[2], r[3], r[4], now);
+            // in einer Transaktion: die Lobby sieht nie eine kurz leere Arena-Liste
+            con.setAutoCommit(false);
+            try {
+                exec(con, "delete from ls_game_lobbies where server = ? and game = ?", srv, game);
+                try (PreparedStatement ps = con.prepareStatement("insert into ls_game_lobbies (server, game, lobby_id, map, state, players, max_players, updated) values (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    for (Object[] r : rows) {
+                        ps.setString(1, srv);
+                        ps.setString(2, game);
+                        for (int i = 0; i < 5; i++) ps.setObject(i + 3, r[i]);
+                        ps.setLong(8, now);
+                        ps.addBatch();
+                    }
+                    ps.executeBatch();
+                }
+                con.commit();
+            } catch (SQLException e) {
+                try {
+                    con.rollback();
+                } catch (SQLException ignored) {
+                }
+                throw e;
+            } finally {
+                con.setAutoCommit(true);
+            }
         });
     }
 
@@ -361,14 +381,29 @@ public final class NetworkDb {
             try {
                 task.run(conn());
             } catch (SQLException e) {
+                lastCheck = 0;   // beim nächsten Mal Verbindung prüfen
                 plugin.getLogger().log(Level.WARNING, "Datenbank: " + e.getMessage());
+                if (onError != null && plugin.isEnabled()) onError.run();
+            } catch (RuntimeException e) {
+                plugin.getLogger().log(Level.WARNING, "Datenbank-Aufgabe", e);
                 if (onError != null && plugin.isEnabled()) onError.run();
             }
         });
     }
 
+    private long lastCheck;
+
+    /** Verbindung wiederverwenden; isValid() (= Roundtrip zum Server) nur, wenn sie länger als 30 s unbenutzt war. */
     private Connection conn() throws SQLException {
-        if (connection == null || connection.isClosed() || !connection.isValid(2)) connection = DriverManager.getConnection(url, user, password);
+        long now = System.currentTimeMillis();
+        if (connection == null || connection.isClosed() || now - lastCheck > 30_000 && !connection.isValid(2)) {
+            if (connection != null) try {
+                connection.close();
+            } catch (SQLException ignored) {
+            }
+            connection = DriverManager.getConnection(url, user, password);
+        }
+        lastCheck = now;
         return connection;
     }
 

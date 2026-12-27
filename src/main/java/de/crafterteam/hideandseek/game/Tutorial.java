@@ -21,7 +21,7 @@ public final class Tutorial {
             {"<hid><b>Als Hider", "<mut>Wähle deinen Block", "<txt>In der Versteckphase wählst du einen Block aus der Liste (Truhe in Slot 5). Nimm einen, der oft auf der Map vorkommt!"},
             {"<hid><b>Stillstehen", "<mut>Nach 4 s rastest du ein", "<txt>Bleib <acc>4 Sekunden<txt> stehen, dann bist du ein echter Block im Raster <dim>(„■ Solide“)<txt>. Bewegen löst dich wieder."},
             {"<see><b>Als Seeker", "<mut>Schlag verdächtige Blöcke", "<txt>Ein bewegter Block ist mit <acc>1 Treffer<txt> gefunden, ein eingerasteter mit <acc>2<txt>. Schläge auf echte Blöcke kosten dich ein Herz!"},
-            {"<acc><b>Fähigkeiten", "<mut>Taunt, Köder, Sprint · Sonar, Scanner, Feuerwerk", "<txt>Hider: <acc>Taunt<txt> (+Coins), <acc>Köder<txt>, <acc>Sprint<txt>. Seeker: <acc>Sonar<txt>, <acc>Scanner<txt>, <acc>Feuerwerk<txt>. In den letzten 60 s müssen Hider regelmäßig tauntten."},
+            {"<acc><b>Fähigkeiten", "<mut>Taunt, Köder, Sprint · Sonar, Scanner, Feuerwerk", "<txt>Hider: <acc>Taunt<txt> (+Coins), <acc>Köder<txt>, <acc>Sprint<txt>. Seeker: <acc>Sonar<txt>, <acc>Scanner<txt>, <acc>Feuerwerk<txt>. In den letzten 60 s müssen Hider regelmäßig taunten."},
             {"<ok><b>Viel Spaß!", "<mut>/hs profil · /hs shop", "<txt>Coins, Level, Erfolge und Tagesquests gibt es in jeder Runde. Tutorial nochmal: <acc>/hs tutorial"}
     };
 

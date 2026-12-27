@@ -114,9 +114,13 @@ public final class GameMap {
         return missing().isEmpty();
     }
 
+    private BoundingBox borderCache;
+
+    /** Grenze (gecacht – wird bei jeder Bewegung gebraucht). Nicht verändern, ggf. clone(). */
     public BoundingBox border() {
         if (borderMin == null || borderMax == null) return null;
-        return Loc.box(borderMin, borderMax);
+        if (borderCache == null) borderCache = Loc.box(borderMin, borderMax);
+        return borderCache;
     }
 
     // ── Getter/Setter ─────────────────────────────────────────────
@@ -184,10 +188,12 @@ public final class GameMap {
 
     public void borderMin(int[] b) {
         this.borderMin = b;
+        this.borderCache = null;
     }
 
     public void borderMax(int[] b) {
         this.borderMax = b;
+        this.borderCache = null;
     }
 
     public int[] borderMin() {

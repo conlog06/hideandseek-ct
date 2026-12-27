@@ -49,8 +49,24 @@ public final class Season {
         Bukkit.getScheduler().runTaskTimer(plugin, this::particles, 40L, 10L);
     }
 
-    /** Aktuelles Event oder null. */
+    private Kind cached;
+    private long cachedAt;
+
+    /** Aktuelles Event oder null (eine Minute gecacht – wird pro Spieler und Sekunde abgefragt). */
     public Kind current() {
+        long now = System.currentTimeMillis();
+        if (now - cachedAt < 60_000L) return cached;
+        cached = compute();
+        cachedAt = now;
+        return cached;
+    }
+
+    /** Nach /hs reload neu bestimmen. */
+    public void invalidate() {
+        cachedAt = 0;
+    }
+
+    private Kind compute() {
         String mode = plugin.getConfig().getString("season.mode", "auto").toLowerCase(Locale.ROOT);
         if (mode.equals("off")) return null;
         if (!mode.equals("auto")) {

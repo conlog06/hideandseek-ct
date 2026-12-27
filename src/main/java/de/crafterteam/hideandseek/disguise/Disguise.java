@@ -14,6 +14,8 @@ public final class Disguise {
 
     final UUID owner;
     Material material;
+    /** Gecachte BlockData des Materials (wird bei jedem Fake-Block-Paket gebraucht) */
+    private org.bukkit.block.data.BlockData data;
     BlockDisplay display;
     Interaction hitbox;
     /** Eingerasteter Block (nur für die anderen sichtbar) oder null */
@@ -39,6 +41,16 @@ public final class Disguise {
 
     public Material material() {
         return material;
+    }
+
+    void material(Material m) {
+        if (m != material) data = null;
+        material = m;
+    }
+
+    org.bukkit.block.data.BlockData data() {
+        if (data == null) data = material.createBlockData();
+        return data;
     }
 
     public boolean decoy() {

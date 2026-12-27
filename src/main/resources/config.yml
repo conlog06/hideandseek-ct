@@ -24,7 +24,7 @@ mode-vote: true
 
 taunt:
   cooldown: 20
-  # In den letzten N Sekunden muss jeder Hider alle interval Sekunden tauntten, sonst passiert es automatisch
+  # In den letzten N Sekunden muss jeder Hider alle interval Sekunden taunten, sonst passiert es automatisch
   forced-last-seconds: 60
   forced-interval: 15
 
@@ -62,7 +62,7 @@ endgame:
   last-seconds: 60
   interval: 20
 
-# Anti-Camping: wer zu lange im selben Bereich bleibt, muss öfter tauntten
+# Anti-Camping: wer zu lange im selben Bereich bleibt, muss öfter taunten
 camping:
   enabled: true
   radius: 4

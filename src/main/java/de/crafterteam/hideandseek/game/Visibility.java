@@ -26,13 +26,30 @@ public final class Visibility {
         return true;
     }
 
+    private static boolean pending;
+
+    /**
+     * Sichtbarkeit neu berechnen – gebündelt auf den nächsten Tick, damit mehrere Änderungen
+     * im selben Tick (Join + Board + Rollenwechsel …) nur einen O(n²)-Durchlauf kosten.
+     */
     public static void refresh(HideAndSeek plugin) {
-        for (Player v : Bukkit.getOnlinePlayers())
-            for (Player t : Bukkit.getOnlinePlayers()) {
-                if (v.equals(t)) continue;
+        if (pending || !plugin.isEnabled()) return;
+        pending = true;
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            pending = false;
+            refreshNow(plugin);
+        });
+    }
+
+    public static void refreshNow(HideAndSeek plugin) {
+        var online = new java.util.ArrayList<Player>(Bukkit.getOnlinePlayers());
+        for (Player v : online)
+            for (Player t : online) {
+                if (v == t) continue;
                 boolean see = shouldSee(plugin, v, t);
-                if (see && !v.canSee(t)) v.showPlayer(plugin, t);
-                else if (!see && v.canSee(t)) v.hidePlayer(plugin, t);
+                boolean can = v.canSee(t);
+                if (see && !can) v.showPlayer(plugin, t);
+                else if (!see && can) v.hidePlayer(plugin, t);
             }
     }
 }
